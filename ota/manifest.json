@@ -1,11 +1,11 @@
 {
   "otaVersion": "1.0.0",
-  "otaVersionCode": 1,
+  "otaVersionCode": 2,
   "minApkVersionCode": 1,
   "bundleUrl": "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip",
   "sha256": "7fe0446e116502a2ac8e6c5837c0c9711c2269d88a58d10274d21f1af75ae717",
   "sizeBytes": 1234388,
-  "publishedAt": "2026-12-25T18:20:48.467Z",
-  "releaseNotes": "Initial APEX 27 launch — all modules A–G",
+  "publishedAt": "2026-12-25T18:28:43.705Z",
+  "releaseNotes": "Auto live update from GitHub main branch",
   "apkDownloadUrl": "https://github.com/mmpoddas/APEX27/releases/latest"
 }
