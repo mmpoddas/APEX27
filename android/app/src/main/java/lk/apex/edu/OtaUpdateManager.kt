@@ -15,10 +15,12 @@ data class OtaManifest(
     val otaVersion: String,
     val otaVersionCode: Int,
     val minApkVersionCode: Int,
+    val latestApkVersionCode: Int,
+    val latestApkVersionName: String,
     val bundleUrl: String,
     val sha256: String,
     val releaseNotes: String,
-    val apkDownloadUrl: String
+    val apkDirectUrl: String
 )
 
 class OtaUpdateManager(private val context: Context) {
@@ -37,9 +39,9 @@ class OtaUpdateManager(private val context: Context) {
         return try {
             val raw = context.assets.open("www/ota-meta.json").bufferedReader().use { it.readText() }
             val obj = JSONObject(raw)
-            obj.optString("otaVersion", "1.0.0") to obj.optInt("otaVersionCode", 1)
+            obj.optString("otaVersion", BuildConfig.VERSION_NAME) to obj.optInt("otaVersionCode", 1)
         } catch (_: Exception) {
-            "1.0.0" to 1
+            BuildConfig.VERSION_NAME to 1
         }
     }
 
@@ -47,21 +49,20 @@ class OtaUpdateManager(private val context: Context) {
         val (bundledVer, bundledCode) = getBundledMeta()
         val savedCode = prefs.getInt(KEY_OTA_CODE, 0)
         val savedVer = prefs.getString(KEY_OTA_VER, null)
-        // If APK ships a newer bundled version than cached OTA, prefer bundled version automatically
         if (bundledCode > savedCode || !File(currentBundleDir, "index.html").exists()) {
             return bundledVer to bundledCode
         }
         return (savedVer ?: bundledVer) to savedCode
     }
 
-    fun hasActiveOtaDir(): Boolean {
+    fun getActiveRootDir(): File? {
         val (_, bundledCode) = getBundledMeta()
         val savedCode = prefs.getInt(KEY_OTA_CODE, 0)
-        return savedCode >= bundledCode && File(currentBundleDir, "index.html").exists()
-    }
-
-    fun getActiveRootDir(): File? {
-        return if (hasActiveOtaDir()) currentBundleDir else null
+        return if (savedCode >= bundledCode && File(currentBundleDir, "index.html").exists()) {
+            currentBundleDir
+        } else {
+            null
+        }
     }
 
     fun buildStatusJson(
@@ -69,44 +70,41 @@ class OtaUpdateManager(private val context: Context) {
         apkUpgradeRequired: Boolean = false,
         checking: Boolean = false,
         downloading: Boolean = false,
+        downloadProgress: Int = 0,
         message: String? = null
     ): String {
         val (ver, code) = getInstalledOtaVersion()
-        val obj = JSONObject()
-        obj.put("isAndroid", true)
-        obj.put("apkVersionName", BuildConfig.VERSION_NAME)
-        obj.put("apkVersionCode", BuildConfig.VERSION_CODE)
-        obj.put("otaVersion", ver)
-        obj.put("otaVersionCode", code)
-        obj.put("updateAvailable", updateAvailable)
-        obj.put("apkUpgradeRequired", apkUpgradeRequired)
-        obj.put("checking", checking)
-        obj.put("downloading", downloading)
-        lastCheckedManifest?.let {
-            obj.put("latestOtaVersion", it.otaVersion)
-            obj.put("releaseNotes", it.releaseNotes)
-        }
-        if (message != null) obj.put("message", message)
-        return obj.toString()
+        return JSONObject().apply {
+            put("isAndroid", true)
+            put("apkVersionName", BuildConfig.VERSION_NAME)
+            put("apkVersionCode", BuildConfig.VERSION_CODE)
+            put("otaVersion", ver)
+            put("otaVersionCode", code)
+            put("updateAvailable", updateAvailable)
+            put("apkUpgradeRequired", apkUpgradeRequired)
+            put("checking", checking)
+            put("downloading", downloading)
+            put("downloadProgress", downloadProgress)
+            lastCheckedManifest?.let {
+                put("latestOtaVersion", if (apkUpgradeRequired) it.latestApkVersionName else it.otaVersion)
+                put("releaseNotes", it.releaseNotes)
+                put("hasDirectApk", it.apkDirectUrl.startsWith("https://"))
+            }
+            if (message != null) put("message", message)
+        }.toString()
     }
 
-    fun checkForUpdate(manifestUrl: String): String {
-        val safeUrl = manifestUrl.trim().ifEmpty { DEFAULT_MANIFEST_URL }
-        if (!safeUrl.startsWith("https://")) {
-            return buildStatusJson(message = "Manifest URL must use HTTPS.")
-        }
+    fun checkForUpdate(timeoutMs: Int = 4500): Pair<OtaManifest?, String> {
         return try {
-            val sep = if (safeUrl.contains("?")) "&" else "?"
-            val conn = (URL("${safeUrl}${sep}t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000
-                readTimeout = 8000
+            val conn = (URL("$DEFAULT_MANIFEST_URL?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
                 useCaches = false
                 setRequestProperty("Accept", "application/json")
             }
-            val code = conn.responseCode
-            if (code !in 200..299) {
+            if (conn.responseCode !in 200..299) {
                 conn.disconnect()
-                return buildStatusJson(message = "GitHub manifest check failed (HTTP $code).")
+                return null to buildStatusJson(message = "You're offline. Using saved version.")
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             conn.disconnect()
@@ -116,52 +114,65 @@ class OtaUpdateManager(private val context: Context) {
                 otaVersion = json.getString("otaVersion"),
                 otaVersionCode = json.getInt("otaVersionCode"),
                 minApkVersionCode = json.optInt("minApkVersionCode", 1),
+                latestApkVersionCode = json.optInt("latestApkVersionCode", json.optInt("minApkVersionCode", 1)),
+                latestApkVersionName = json.optString("latestApkVersionName", json.getString("otaVersion")),
                 bundleUrl = json.getString("bundleUrl"),
                 sha256 = json.getString("sha256").lowercase(),
-                releaseNotes = json.optString("releaseNotes", ""),
-                apkDownloadUrl = json.optString("apkDownloadUrl", "")
+                releaseNotes = json.optString("releaseNotes", "Improvements and bug fixes."),
+                apkDirectUrl = json.optString("apkDirectUrl", "")
             )
             lastCheckedManifest = manifest
 
-            if (manifest.minApkVersionCode > BuildConfig.VERSION_CODE) {
-                return buildStatusJson(
-                    updateAvailable = false,
+            if (manifest.minApkVersionCode > BuildConfig.VERSION_CODE ||
+                manifest.latestApkVersionCode > BuildConfig.VERSION_CODE
+            ) {
+                return manifest to buildStatusJson(
                     apkUpgradeRequired = true,
-                    message = "Major native update! Build/install new APK for v${manifest.otaVersion}."
+                    message = "New app version v${manifest.latestApkVersionName} is available."
                 )
             }
 
             val (_, installedCode) = getInstalledOtaVersion()
             if (manifest.otaVersionCode > installedCode) {
-                buildStatusJson(
+                manifest to buildStatusJson(
                     updateAvailable = true,
-                    message = "Live update v${manifest.otaVersion} ready (${manifest.releaseNotes})."
+                    message = "Update v${manifest.otaVersion} is ready."
                 )
             } else {
-                buildStatusJson(message = "Up to date (v${manifest.otaVersion}).")
+                manifest to buildStatusJson(message = "You're on the latest version (v${manifest.otaVersion}).")
             }
-        } catch (e: Exception) {
-            buildStatusJson(message = "Offline / unable to reach GitHub: ${e.javaClass.simpleName}")
+        } catch (_: Exception) {
+            null to buildStatusJson(message = "No internet connection.")
         }
     }
 
-    fun downloadAndApplyUpdate(): Pair<Boolean, String> {
+    fun needsBundleUpdate(manifest: OtaManifest?): Boolean {
+        if (manifest == null) return false
+        if (manifest.minApkVersionCode > BuildConfig.VERSION_CODE) return false
+        if (manifest.latestApkVersionCode > BuildConfig.VERSION_CODE) return false
+        val (_, installedCode) = getInstalledOtaVersion()
+        return manifest.otaVersionCode > installedCode
+    }
+
+    fun needsApkUpdate(manifest: OtaManifest?): Boolean {
+        if (manifest == null) return false
+        return manifest.minApkVersionCode > BuildConfig.VERSION_CODE ||
+            manifest.latestApkVersionCode > BuildConfig.VERSION_CODE
+    }
+
+    fun downloadAndApplyUpdate(onProgress: (Int) -> Unit = {}): Pair<Boolean, String> {
         val manifest = lastCheckedManifest
             ?: return false to buildStatusJson(message = "Check for updates first.")
 
-        if (manifest.minApkVersionCode > BuildConfig.VERSION_CODE) {
-            return false to buildStatusJson(
-                apkUpgradeRequired = true,
-                message = "New APK build required for this version."
-            )
+        if (needsApkUpdate(manifest)) {
+            return false to buildStatusJson(apkUpgradeRequired = true, message = "Please install the new app version.")
         }
         if (!manifest.bundleUrl.startsWith("https://")) {
-            return false to buildStatusJson(message = "Bundle URL must use HTTPS.")
+            return false to buildStatusJson(message = "Invalid update address.")
         }
 
         val tempZip = File(context.cacheDir, "apex_ota_bundle.zip")
         return try {
-            // 1. Download bundle.zip
             val conn = (URL("${manifest.bundleUrl}?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000
                 readTimeout = 30000
@@ -169,23 +180,30 @@ class OtaUpdateManager(private val context: Context) {
             }
             if (conn.responseCode !in 200..299) {
                 conn.disconnect()
-                return false to buildStatusJson(updateAvailable = true, message = "Download failed (HTTP ${conn.responseCode}).")
+                return false to buildStatusJson(updateAvailable = true, message = "Download failed. Try again.")
             }
+            val totalLen = conn.contentLength.coerceAtLeast(1)
             conn.inputStream.use { input ->
                 FileOutputStream(tempZip).use { output ->
-                    input.copyTo(output)
+                    val buf = ByteArray(8192)
+                    var readTotal = 0L
+                    var read = input.read(buf)
+                    while (read != -1) {
+                        output.write(buf, 0, read)
+                        readTotal += read
+                        onProgress(((readTotal * 90) / totalLen).toInt().coerceIn(5, 90))
+                        read = input.read(buf)
+                    }
                 }
             }
             conn.disconnect()
 
-            // 2. Verify SHA-256 checksum
             val actualHash = sha256Hex(tempZip)
             if (manifest.sha256.isNotEmpty() && actualHash != manifest.sha256) {
                 tempZip.delete()
-                return false to buildStatusJson(updateAvailable = true, message = "Integrity check failed (SHA-256 mismatch).")
+                return false to buildStatusJson(updateAvailable = true, message = "Update verification failed.")
             }
 
-            // 3. Extract safely to stagingDir (zip-slip guarded)
             if (stagingDir.exists()) stagingDir.deleteRecursively()
             stagingDir.mkdirs()
             val canonicalRoot = stagingDir.canonicalPath + File.separator
@@ -195,15 +213,13 @@ class OtaUpdateManager(private val context: Context) {
                 while (entry != null) {
                     val outFile = File(stagingDir, entry.name)
                     if (!outFile.canonicalPath.startsWith(canonicalRoot)) {
-                        throw SecurityException("Blocked unsafe zip entry: ${entry.name}")
+                        throw SecurityException("Unsafe zip entry blocked")
                     }
                     if (entry.isDirectory) {
                         outFile.mkdirs()
                     } else {
                         outFile.parentFile?.mkdirs()
-                        FileOutputStream(outFile).use { fos ->
-                            zis.copyTo(fos)
-                        }
+                        FileOutputStream(outFile).use { fos -> zis.copyTo(fos) }
                     }
                     zis.closeEntry()
                     entry = zis.nextEntry
@@ -213,31 +229,81 @@ class OtaUpdateManager(private val context: Context) {
 
             if (!File(stagingDir, "index.html").exists()) {
                 stagingDir.deleteRecursively()
-                return false to buildStatusJson(updateAvailable = true, message = "Invalid OTA bundle (missing index.html).")
+                return false to buildStatusJson(updateAvailable = true, message = "Invalid update package.")
             }
 
-            // 4. Atomic swap with backup rollback safety
             otaRoot.mkdirs()
             if (backupDir.exists()) backupDir.deleteRecursively()
             if (currentBundleDir.exists()) currentBundleDir.renameTo(backupDir)
-            val moved = stagingDir.renameTo(currentBundleDir)
-            if (!moved) {
+            if (!stagingDir.renameTo(currentBundleDir)) {
                 if (backupDir.exists()) backupDir.renameTo(currentBundleDir)
-                return false to buildStatusJson(updateAvailable = true, message = "Failed to swap OTA directory.")
+                return false to buildStatusJson(updateAvailable = true, message = "Could not apply update.")
             }
             if (backupDir.exists()) backupDir.deleteRecursively()
 
-            // 5. Persist installed OTA metadata
             prefs.edit()
                 .putString(KEY_OTA_VER, manifest.otaVersion)
                 .putInt(KEY_OTA_CODE, manifest.otaVersionCode)
                 .apply()
 
-            true to buildStatusJson(message = "Updated live to v${manifest.otaVersion}!")
-        } catch (e: Exception) {
+            onProgress(100)
+            true to buildStatusJson(message = "Updated to v${manifest.otaVersion}!")
+        } catch (_: Exception) {
             tempZip.delete()
             if (stagingDir.exists()) stagingDir.deleteRecursively()
-            false to buildStatusJson(updateAvailable = true, message = "OTA apply error: ${e.message}")
+            false to buildStatusJson(updateAvailable = true, message = "Update failed. Check your connection.")
+        }
+    }
+
+    fun downloadApkFile(onProgress: (Int) -> Unit): File? {
+        val urlStr = lastCheckedManifest?.apkDirectUrl.orEmpty()
+        if (!urlStr.startsWith("https://")) return null
+
+        val dir = File(context.cacheDir, "apk_updates").apply { mkdirs() }
+        val outApk = File(dir, "APEX27-update.apk")
+        if (outApk.exists()) outApk.delete()
+
+        return try {
+            var currentUrl = urlStr
+            var conn: HttpURLConnection? = null
+            repeat(5) {
+                conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = true
+                    connectTimeout = 15000
+                    readTimeout = 45000
+                }
+                val code = conn!!.responseCode
+                if (code in 301..308) {
+                    currentUrl = conn!!.getHeaderField("Location") ?: return null
+                    conn!!.disconnect()
+                } else {
+                    if (code !in 200..299) {
+                        conn!!.disconnect()
+                        return null
+                    }
+                    val total = conn!!.contentLength.coerceAtLeast(1)
+                    conn!!.inputStream.use { input ->
+                        FileOutputStream(outApk).use { output ->
+                            val buf = ByteArray(16384)
+                            var downloaded = 0L
+                            var n = input.read(buf)
+                            while (n != -1) {
+                                output.write(buf, 0, n)
+                                downloaded += n
+                                onProgress(((downloaded * 100) / total).toInt().coerceIn(1, 99))
+                                n = input.read(buf)
+                            }
+                        }
+                    }
+                    conn!!.disconnect()
+                    onProgress(100)
+                    return outApk
+                }
+            }
+            null
+        } catch (_: Exception) {
+            if (outApk.exists()) outApk.delete()
+            null
         }
     }
 
@@ -255,6 +321,7 @@ class OtaUpdateManager(private val context: Context) {
     }
 
     companion object {
+        // Internal update endpoint (never exposed inside app UI)
         const val DEFAULT_MANIFEST_URL = "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/manifest.json"
         private const val KEY_OTA_VER = "installed_ota_version"
         private const val KEY_OTA_CODE = "installed_ota_code"

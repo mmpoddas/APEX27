@@ -13,10 +13,11 @@ import {
   Globe,
   Database,
   ShieldCheck,
-  AlertTriangle,
+  HardDrive,
 } from 'lucide-react';
 import type { AppSettings, OtaStatus } from '../types';
 import { tr } from '../i18n';
+import { getNativeStorageInfo } from '../bridge';
 
 interface SettingsModalProps {
   open: boolean;
@@ -30,6 +31,7 @@ interface SettingsModalProps {
   otaStatus: OtaStatus;
   onCheckOta: () => void;
   onApplyOta: () => void;
+  onInstallApk: () => void;
 }
 
 type Section = 'menu' | 'updates' | 'goals' | 'ai' | 'data';
@@ -46,6 +48,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   otaStatus,
   onCheckOta,
   onApplyOta,
+  onInstallApk,
 }) => {
   const [section, setSection] = useState<Section>('menu');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -54,6 +57,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   if (!open) return null;
 
+  const storageInfo = getNativeStorageInfo();
   const closeAll = () => {
     setSection('menu');
     setConfirmReset(false);
@@ -63,7 +67,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-sm">
       <div className="modal-pop w-full sm:max-w-md max-h-[90vh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
-        {/* Header */}
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
             {section !== 'menu' && (
@@ -82,8 +85,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   : section === 'goals'
                     ? lang === 'en' ? 'Study Goals & Reminders' : 'ඉලක්ක හා මතක් කිරීම්'
                     : section === 'ai'
-                      ? 'APEX AI (Gemini Key)'
-                      : lang === 'en' ? 'Backup & Data' : 'දත්ත Backup හා Reset'}
+                      ? 'APEX AI Key'
+                      : lang === 'en' ? 'Storage & Backup' : 'ගබඩාව හා Backup'}
             </h2>
           </div>
           <button onClick={closeAll} className="p-2 rounded-full hover:bg-slate-100 text-slate-500">
@@ -91,9 +94,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
-        {/* Body */}
         <div className="flex-1 overflow-y-auto p-5">
-          {/* Clean Menu List matching Screenshot 5 */}
           {section === 'menu' && (
             <div className="divide-y divide-slate-100">
               <MenuRow
@@ -101,98 +102,116 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 iconColor="text-blue-600 bg-blue-50"
                 title={tr('otaUpdates', lang)}
                 subtitle={
-                  otaStatus.updateAvailable
-                    ? `Update v${otaStatus.latestOtaVersion} ready!`
-                    : `Current: v${otaStatus.otaVersion}`
+                  otaStatus.apkUpgradeRequired
+                    ? `New version v${otaStatus.latestOtaVersion} ready`
+                    : otaStatus.updateAvailable
+                      ? `Update v${otaStatus.latestOtaVersion} ready`
+                      : `Version ${otaStatus.isAndroid ? otaStatus.apkVersionName : otaStatus.otaVersion}`
                 }
-                badge={otaStatus.updateAvailable ? 'NEW' : undefined}
+                badge={otaStatus.updateAvailable || otaStatus.apkUpgradeRequired ? 'NEW' : undefined}
                 onClick={() => setSection('updates')}
               />
               <MenuRow
                 icon={Globe}
                 iconColor="text-indigo-600 bg-indigo-50"
-                title={lang === 'en' ? 'Language (English / සිංහල)' : 'භාෂාව (සිංහල / English)'}
-                subtitle={lang === 'en' ? 'Tap to switch to සිංහල' : 'English වෙත මාරු වීමට'}
+                title={lang === 'en' ? 'Language' : 'භාෂාව'}
+                subtitle={lang === 'en' ? 'English (tap for සිංහල)' : 'සිංහල (English සඳහා ඔබන්න)'}
                 onClick={() => onUpdateSettings({ language: lang === 'en' ? 'si' : 'en' })}
               />
               <MenuRow
                 icon={Bell}
                 iconColor="text-amber-600 bg-amber-50"
-                title={lang === 'en' ? 'Study Goals & 11:55 PM Audit' : 'දෛනික ඉලක්කය හා මතක් කිරීම'}
-                subtitle={`Target ${settings.dailyTargetHours}h • Reminder ${settings.reminderEnabled ? settings.reminderTime : 'Off'}`}
+                title={lang === 'en' ? 'Study Goals & Audit Alarm' : 'දෛනික ඉලක්කය හා මතක් කිරීම'}
+                subtitle={`${settings.dailyTargetHours}h/day • ${settings.reminderEnabled ? settings.reminderTime : 'Off'}`}
                 onClick={() => setSection('goals')}
               />
               <MenuRow
                 icon={KeyRound}
                 iconColor="text-emerald-600 bg-emerald-50"
-                title="APEX AI (Gemini API Key)"
-                subtitle={settings.geminiApiKey ? 'Custom key saved on device' : 'Offline Coach active (tap to add key)'}
+                title="APEX AI (Gemini Key)"
+                subtitle={settings.geminiApiKey ? 'Saved securely on this device' : 'Offline Coach active'}
                 onClick={() => setSection('ai')}
               />
               <MenuRow
                 icon={Database}
                 iconColor="text-slate-700 bg-slate-100"
-                title={lang === 'en' ? 'Backup, Restore & Reset (0%)' : 'Backup, Restore සහ Reset'}
-                subtitle={lang === 'en' ? 'Export/Import JSON or Fresh Start' : 'දත්ත සුරකින්න හෝ මුල සිට පටන් ගන්න'}
+                title={lang === 'en' ? 'Storage & Backup' : 'ගබඩාව, Backup සහ Reset'}
+                subtitle={
+                  storageInfo?.nativeBacked
+                    ? `Device storage • ${storageInfo.kb.toFixed(1)} KB • ${storageInfo.images} photos`
+                    : 'Export / Restore / Reset (0%)'
+                }
                 onClick={() => setSection('data')}
               />
             </div>
           )}
 
+          {/* SUPER CLEAN UPDATES VIEW — ZERO GitHub text or URLs! */}
           {section === 'updates' && (
             <div className="space-y-4">
-              <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500">Installed Version</span>
-                  <span className="font-bold text-slate-900">
-                    v{otaStatus.otaVersion} {otaStatus.isAndroid ? `(APK ${otaStatus.apkVersionName})` : '(Web)'}
+              <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-2.5">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-slate-500 font-medium">
+                    {lang === 'en' ? 'Current Version' : 'දැනට ඇති වර්ෂන්'}
+                  </span>
+                  <span className="font-extrabold text-slate-900">
+                    v{otaStatus.isAndroid ? otaStatus.apkVersionName : otaStatus.otaVersion}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-semibold">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  {lang === 'en' ? 'Updates keep 100% of your edited data safe.' : 'Update කළාම ඔබගේ දත්ත මැකෙන්නේ නැත.'}
+                <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-semibold">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  {lang === 'en' ? 'Your study data stays safe during every update.' : 'Update වෙද්දී ඔබගේ දත්ත මැකෙන්නේ නැත.'}
                 </div>
               </div>
 
-              {otaStatus.apkUpgradeRequired && (
-                <div className="rounded-2xl bg-red-50 border border-red-200 p-3.5 text-xs text-red-700 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>New APK build required from GitHub Releases for this major native update.</span>
-                </div>
-              )}
-
               {otaStatus.message && (
-                <p className="text-xs font-semibold text-blue-600 bg-blue-50 border border-blue-100 rounded-xl p-3">
+                <p className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-100 rounded-2xl p-3.5">
                   {otaStatus.message}
                 </p>
               )}
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600">GitHub OTA Manifest URL</label>
-                <input
-                  value={settings.otaRepoUrl}
-                  onChange={(e) => onUpdateSettings({ otaRepoUrl: e.target.value })}
-                  className="apex-input w-full text-xs font-mono"
-                />
-              </div>
+              {otaStatus.downloading && (
+                <div className="space-y-1.5">
+                  <div className="h-2.5 rounded-full bg-blue-100 overflow-hidden">
+                    <div
+                      className="h-full bg-blue-600 rounded-full transition-all duration-200"
+                      style={{ width: `${Math.max(8, otaStatus.downloadProgress ?? 0)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
 
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <button
                   onClick={onCheckOta}
-                  disabled={!otaStatus.isAndroid || otaStatus.checking}
-                  className="apex-btn-soft w-full py-3"
+                  disabled={!otaStatus.isAndroid || otaStatus.checking || otaStatus.downloading}
+                  className="apex-btn-soft w-full py-3.5 text-sm"
                 >
                   <RefreshCw className={`w-4 h-4 ${otaStatus.checking ? 'animate-spin' : ''}`} />
-                  {otaStatus.checking ? 'Checking GitHub...' : 'Check for Updates'}
+                  {otaStatus.checking
+                    ? lang === 'en' ? 'Checking…' : 'පරීක්ෂා කරමින්…'
+                    : lang === 'en' ? 'Check Updates' : 'Check Updates'}
                 </button>
+
+                {otaStatus.apkUpgradeRequired && (
+                  <button
+                    onClick={onInstallApk}
+                    disabled={otaStatus.downloading}
+                    className="apex-btn-primary w-full py-3.5 text-sm"
+                  >
+                    <Download className="w-4 h-4" />
+                    {otaStatus.downloading ? 'Downloading…' : `Download & Install v${otaStatus.latestOtaVersion}`}
+                  </button>
+                )}
+
                 {otaStatus.updateAvailable && !otaStatus.apkUpgradeRequired && (
                   <button
                     onClick={onApplyOta}
                     disabled={otaStatus.downloading}
-                    className="apex-btn-primary w-full py-3"
+                    className="apex-btn-primary w-full py-3.5 text-sm"
                   >
                     <Download className="w-4 h-4" />
-                    {otaStatus.downloading ? 'Downloading...' : `Download & Update v${otaStatus.latestOtaVersion}`}
+                    {otaStatus.downloading ? 'Updating…' : `Update Now (v${otaStatus.latestOtaVersion})`}
                   </button>
                 )}
               </div>
@@ -211,7 +230,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="text-xs font-bold text-slate-700">Minimum Streak Threshold (h/day)</span>
+                <span className="text-xs font-bold text-slate-700">Minimum Streak Hours</span>
                 <input
                   type="number" min={1} max={12} step={0.5}
                   value={settings.recoveryThresholdHours}
@@ -220,7 +239,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="text-xs font-bold text-slate-700">Daily Reminder Time</span>
+                <span className="text-xs font-bold text-slate-700">Nightly Reminder Time</span>
                 <input
                   type="time"
                   value={settings.reminderTime}
@@ -235,9 +254,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => onUpdateSettings({ reminderEnabled: e.target.checked })}
                   className="w-4 h-4 accent-blue-600"
                 />
-                <span className="text-xs font-semibold text-slate-700">
-                  Enable daily 11:55 PM log notification
-                </span>
+                <span className="text-xs font-semibold text-slate-700">Enable daily audit alarm</span>
               </label>
             </div>
           )}
@@ -245,20 +262,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {section === 'ai' && (
             <div className="space-y-4">
               <p className="text-xs text-slate-600 leading-relaxed">
-                Your Gemini API key is stored <strong>only on this phone</strong> and never uploaded to GitHub. Without a key, APEX AI still works using the built-in Smart Offline Coach.
+                Stored securely only inside this device’s private storage. Without a key, APEX AI uses the built-in Offline Coach.
               </p>
               <div className="flex gap-2">
                 <input
                   type={showKey ? 'text' : 'password'}
                   value={settings.geminiApiKey}
                   onChange={(e) => onUpdateSettings({ geminiApiKey: e.target.value.trim() })}
-                  placeholder="AIza... (Google AI Studio)"
+                  placeholder="AIza..."
                   className="apex-input flex-1 font-mono text-xs"
                 />
-                <button
-                  onClick={() => setShowKey((v) => !v)}
-                  className="apex-btn-outline text-xs px-3"
-                >
+                <button onClick={() => setShowKey((v) => !v)} className="apex-btn-outline text-xs px-3">
                   {showKey ? 'Hide' : 'Show'}
                 </button>
               </div>
@@ -279,13 +293,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {section === 'data' && (
             <div className="space-y-3">
+              {storageInfo?.nativeBacked && (
+                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 flex items-center gap-3">
+                  <HardDrive className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <div className="text-xs text-emerald-900">
+                    <p className="font-bold">Native Device Storage Active</p>
+                    <p className="opacity-80">{storageInfo.kb.toFixed(1)} KB saved • {storageInfo.images} attached photos</p>
+                  </div>
+                </div>
+              )}
+
               <button onClick={onExportJson} className="apex-btn-primary w-full py-3">
                 <Download className="w-4 h-4" />
-                {lang === 'en' ? 'Export Full JSON Backup' : 'JSON Backup බාගන්න'}
+                {lang === 'en' ? 'Export Backup File (.json)' : 'Backup File (.json) බාගන්න'}
               </button>
               <button onClick={onImportJson} className="apex-btn-soft w-full py-3">
                 <Upload className="w-4 h-4" />
-                {lang === 'en' ? 'Import / Restore JSON' : 'JSON Restore කරන්න'}
+                {lang === 'en' ? 'Restore from Backup' : 'Backup Restore කරන්න'}
               </button>
               <div className="pt-3 border-t border-slate-100 space-y-2">
                 <button onClick={onLoadSample} className="apex-btn-outline w-full py-2.5 text-xs">
@@ -309,12 +333,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }}
                       className="apex-btn flex-1 bg-red-600 text-white py-2.5 text-xs"
                     >
-                      Confirm Reset 0%
+                      Confirm Reset
                     </button>
-                    <button
-                      onClick={() => setConfirmReset(false)}
-                      className="apex-btn-outline px-4 py-2.5 text-xs"
-                    >
+                    <button onClick={() => setConfirmReset(false)} className="apex-btn-outline px-4 py-2.5 text-xs">
                       Cancel
                     </button>
                   </div>
@@ -347,11 +368,7 @@ const MenuRow: React.FC<{
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <p className="text-sm font-bold text-slate-900 truncate">{title}</p>
-          {badge && (
-            <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-blue-600 text-white">
-              {badge}
-            </span>
-          )}
+          {badge && <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-blue-600 text-white">{badge}</span>}
         </div>
         <p className="text-xs text-slate-500 truncate">{subtitle}</p>
       </div>

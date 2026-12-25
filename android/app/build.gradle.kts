@@ -11,8 +11,8 @@ android {
         applicationId = "lk.apex.edu"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -28,7 +28,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Uses debug signing if no release keystore env is provided so GitHub Actions & local builds succeed cleanly
             signingConfig = signingConfigs.getByName("debug")
         }
         debug {
@@ -56,4 +55,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.11.0")
+    implementation("com.airbnb.android:lottie:6.5.2")
 }

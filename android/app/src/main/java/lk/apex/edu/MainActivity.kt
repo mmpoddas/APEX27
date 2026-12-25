@@ -2,11 +2,17 @@ package lk.apex.edu
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -14,11 +20,19 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
 import androidx.webkit.WebViewAssetLoader
+import com.airbnb.lottie.LottieAnimationView
+import com.airbnb.lottie.LottieDrawable
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
@@ -27,17 +41,24 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var rootContainer: FrameLayout
     private lateinit var webView: WebView
+    private lateinit var splashOverlay: LinearLayout
+    private lateinit var splashStatus: TextView
+    private lateinit var splashProgress: ProgressBar
+    private lateinit var lottieView: LottieAnimationView
     private lateinit var otaManager: OtaUpdateManager
     private lateinit var assetLoader: WebViewAssetLoader
-    private val ioExecutor = Executors.newSingleThreadExecutor()
 
+    private val ioExecutor = Executors.newSingleThreadExecutor()
     private var pendingExportJson: String? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var splashDismissed = false
+    private var pendingApkStatusJson: String? = null
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* optional */ }
+    ) { }
 
     private val exportJsonLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -46,12 +67,10 @@ class MainActivity : AppCompatActivity() {
         pendingExportJson = null
         if (uri != null && json != null) {
             try {
-                contentResolver.openOutputStream(uri)?.use { os ->
-                    os.write(json.toByteArray(Charsets.UTF_8))
-                }
-                emitToast("Backup saved successfully!")
-            } catch (e: Exception) {
-                emitToast("Export failed: ${e.message}")
+                contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                emitToast("Backup saved to storage!")
+            } catch (_: Exception) {
+                emitToast("Could not save backup.")
             }
         }
     }
@@ -68,8 +87,8 @@ class MainActivity : AppCompatActivity() {
                         webView.evaluateJavascript("window.__apexImportCallback && window.__apexImportCallback($quoted);", null)
                     }
                 }
-            } catch (e: Exception) {
-                emitToast("Import failed: ${e.message}")
+            } catch (_: Exception) {
+                emitToast("Could not read backup file.")
             }
         }
     }
@@ -79,19 +98,20 @@ class MainActivity : AppCompatActivity() {
     ) { uri ->
         val cb = filePathCallback
         filePathCallback = null
-        if (uri != null) {
-            cb?.onReceiveValue(arrayOf(uri))
-        } else {
-            cb?.onReceiveValue(null)
-        }
+        cb?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = Color.parseColor("#070A12")
-        window.navigationBarColor = Color.parseColor("#070A12")
+        // Seamless pure white native status bar & navigation bar with dark icons
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
+        window.statusBarColor = Color.WHITE
+        window.navigationBarColor = Color.WHITE
 
         AlarmReceiver.ensureChannel(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -103,32 +123,48 @@ class MainActivity : AppCompatActivity() {
         otaManager = OtaUpdateManager(this)
         assetLoader = buildAssetLoader()
 
+        rootContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.WHITE)
+        }
+
+        // Native-feeling WebView: NO text selection popup, NO scrollbars, NO bounce glow, hardware accel
         webView = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#0B0F19"))
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
-            settings.setSupportZoom(false)
-            settings.builtInZoomControls = false
+            setBackgroundColor(Color.parseColor("#F7F9FC"))
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            isLongClickable = false
+            setOnLongClickListener { true }
+            isHapticFeedbackEnabled = true
+
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                allowFileAccess = false
+                allowContentAccess = true
+                mediaPlaybackRequiresUserGesture = false
+                cacheMode = WebSettings.LOAD_DEFAULT
+                setSupportZoom(false)
+                builtInZoomControls = false
+                displayZoomControls = false
+                textZoom = 100
+            }
 
             addJavascriptInterface(ApexBridge(this@MainActivity, otaManager), "ApexNative")
 
             webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(
-                    view: WebView,
-                    request: WebResourceRequest
-                ): WebResourceResponse? {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                     return assetLoader.shouldInterceptRequest(request.url)
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    // Silent background check for AliExpress-style GitHub OTA updates after UI loads!
-                    performOtaCheck(OtaUpdateManager.DEFAULT_MANIFEST_URL)
+                    pendingApkStatusJson?.let { status ->
+                        emitOtaStatus(status)
+                        pendingApkStatusJson = null
+                    }
                 }
             }
 
@@ -140,81 +176,166 @@ class MainActivity : AppCompatActivity() {
                 ): Boolean {
                     filePathCallback?.onReceiveValue(null)
                     filePathCallback = callback
-                    val types = params?.acceptTypes?.filter { it.isNotBlank() }?.toTypedArray()
-                        ?: arrayOf("image/*")
+                    val types = params?.acceptTypes?.filter { it.isNotBlank() }?.toTypedArray() ?: arrayOf("image/*")
                     fileChooserLauncher.launch(types.ifEmpty { arrayOf("*/*") })
                     return true
                 }
             }
         }
 
-        setContentView(webView)
-        webView.loadUrl(APP_URL)
+        // Build crisp Native Launch Splash with user's custom Lottie animation
+        splashOverlay = buildLottieSplash()
+
+        rootContainer.addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        rootContainer.addView(splashOverlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(rootContainer)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    finish()
-                }
+                if (webView.canGoBack()) webView.goBack() else finish()
             }
         })
+
+        // Start native launch flow: check & auto-apply silent updates during Lottie splash!
+        startLaunchSequence()
+    }
+
+    private fun buildLottieSplash(): LinearLayout {
+        val density = resources.displayMetrics.density
+        lottieView = LottieAnimationView(this).apply {
+            setAnimation(R.raw.apex27_loading)
+            repeatCount = LottieDrawable.INFINITE
+            playAnimation()
+        }
+
+        val title = TextView(this).apply {
+            text = "APEX 27"
+            textSize = 24f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(Color.parseColor("#0F172A"))
+            gravity = Gravity.CENTER
+        }
+
+        splashStatus = TextView(this).apply {
+            text = "Preparing your workspace…"
+            textSize = 13f
+            setTextColor(Color.parseColor("#64748B"))
+            gravity = Gravity.CENTER
+            setPadding(0, (8 * density).toInt(), 0, (16 * density).toInt())
+        }
+
+        splashProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = false
+            max = 100
+            progress = 0
+            visibility = View.INVISIBLE
+        }
+
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.WHITE)
+            setPadding((36 * density).toInt(), 0, (36 * density).toInt(), 0)
+            isClickable = true
+            isFocusable = true
+            addView(lottieView, LinearLayout.LayoutParams((200 * density).toInt(), (200 * density).toInt()))
+            addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(splashStatus, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(splashProgress, LinearLayout.LayoutParams((180 * density).toInt(), (6 * density).toInt()))
+        }
+    }
+
+    private fun startLaunchSequence() {
+        val startedAt = System.currentTimeMillis()
+        ioExecutor.execute {
+            val (manifest, statusJson) = otaManager.checkForUpdate(timeoutMs = 3500)
+
+            if (otaManager.needsBundleUpdate(manifest)) {
+                // AliExpress-style seamless AUTO-UPDATE right inside the Lottie splash!
+                runOnUiThread {
+                    splashStatus.text = "Updating APEX 27 to v${manifest!!.otaVersion}…"
+                    splashProgress.visibility = View.VISIBLE
+                }
+                otaManager.downloadAndApplyUpdate { pct ->
+                    runOnUiThread { splashProgress.progress = pct }
+                }
+            } else if (otaManager.needsApkUpdate(manifest)) {
+                // Save APK upgrade alert so the in-app popup shows right after opening!
+                pendingApkStatusJson = statusJson
+            }
+
+            // Keep Lottie prism visible briefly so transition feels smooth & intentional
+            val elapsed = System.currentTimeMillis() - startedAt
+            val remain = (900L - elapsed).coerceAtLeast(0L)
+            if (remain > 0) Thread.sleep(remain)
+
+            runOnUiThread {
+                webView.loadUrl(APP_URL)
+                dismissSplash()
+            }
+        }
+    }
+
+    private fun dismissSplash() {
+        if (splashDismissed) return
+        splashDismissed = true
+        splashOverlay.postDelayed({
+            splashOverlay.animate()
+                .alpha(0f)
+                .setDuration(260)
+                .withEndAction {
+                    lottieView.cancelAnimation()
+                    splashOverlay.visibility = View.GONE
+                }
+                .start()
+        }, 250)
     }
 
     private fun buildAssetLoader(): WebViewAssetLoader {
-        // Serves active OTA bundle if present; otherwise falls back cleanly to APK's built-in assets/www/
-        // Keeps identical origin (https://appassets.androidplatform.net) so IndexedDB & LocalStorage survive every OTA update!
-        val fallbackHandler = WebViewAssetLoader.AssetsPathHandler(this)
-        val hybridHandler = WebViewAssetLoader.PathHandler { path ->
-            val cleanPath = path.trimStart('/').ifEmpty { "index.html" }
+        val fallback = WebViewAssetLoader.AssetsPathHandler(this)
+        val hybrid = WebViewAssetLoader.PathHandler { path ->
+            val clean = path.trimStart('/').ifEmpty { "index.html" }
             val activeDir: File? = otaManager.getActiveRootDir()
             if (activeDir != null) {
-                val target = File(activeDir, cleanPath)
+                val target = File(activeDir, clean)
                 if (target.exists() && target.isFile && target.canonicalPath.startsWith(activeDir.canonicalPath)) {
-                    val mime = guessMime(cleanPath)
-                    return@PathHandler WebResourceResponse(mime, "UTF-8", FileInputStream(target))
+                    return@PathHandler WebResourceResponse(guessMime(clean), "UTF-8", FileInputStream(target))
                 }
             }
-            fallbackHandler.handle("www/$cleanPath")
+            fallback.handle("www/$clean")
         }
-
-        return WebViewAssetLoader.Builder()
-            .addPathHandler("/", hybridHandler)
-            .build()
+        return WebViewAssetLoader.Builder().addPathHandler("/", hybrid).build()
     }
 
-    private fun guessMime(path: String): String {
-        return when {
-            path.endsWith(".html") -> "text/html"
-            path.endsWith(".js") || path.endsWith(".mjs") -> "application/javascript"
-            path.endsWith(".css") -> "text/css"
-            path.endsWith(".json") -> "application/json"
-            path.endsWith(".svg") -> "image/svg+xml"
-            path.endsWith(".png") -> "image/png"
-            path.endsWith(".jpg") || path.endsWith(".jpeg") -> "image/jpeg"
-            path.endsWith(".woff2") -> "font/woff2"
-            path.endsWith(".woff") -> "font/woff"
-            path.endsWith(".ttf") -> "font/ttf"
-            else -> URLConnection.guessContentTypeFromName(path) ?: "application/octet-stream"
-        }
+    private fun guessMime(path: String): String = when {
+        path.endsWith(".html") -> "text/html"
+        path.endsWith(".js") || path.endsWith(".mjs") -> "application/javascript"
+        path.endsWith(".css") -> "text/css"
+        path.endsWith(".json") -> "application/json"
+        path.endsWith(".svg") -> "image/svg+xml"
+        path.endsWith(".png") -> "image/png"
+        path.endsWith(".jpg") || path.endsWith(".jpeg") -> "image/jpeg"
+        path.endsWith(".woff2") -> "font/woff2"
+        path.endsWith(".woff") -> "font/woff"
+        path.endsWith(".ttf") -> "font/ttf"
+        else -> URLConnection.guessContentTypeFromName(path) ?: "application/octet-stream"
     }
 
-    fun performOtaCheck(manifestUrl: String) {
+    fun performManualUpdateCheck() {
         ioExecutor.execute {
-            val statusJson = otaManager.checkForUpdate(manifestUrl)
-            runOnUiThread {
-                webView.evaluateJavascript("window.__apexOtaCallback && window.__apexOtaCallback($statusJson);", null)
-            }
+            val (_, statusJson) = otaManager.checkForUpdate(timeoutMs = 7000)
+            emitOtaStatus(statusJson)
         }
     }
 
     fun performOtaApply() {
         ioExecutor.execute {
-            val (ok, statusJson) = otaManager.downloadAndApplyUpdate()
-            runOnUiThread {
-                webView.evaluateJavascript("window.__apexOtaCallback && window.__apexOtaCallback($statusJson);", null)
-                if (ok) {
+            val (ok, statusJson) = otaManager.downloadAndApplyUpdate { pct ->
+                emitOtaStatus(otaManager.buildStatusJson(updateAvailable = true, downloading = true, downloadProgress = pct, message = "Downloading update…"))
+            }
+            emitOtaStatus(statusJson)
+            if (ok) {
+                runOnUiThread {
                     webView.clearCache(true)
                     webView.loadUrl(APP_URL)
                 }
@@ -222,16 +343,51 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun startJsonExport(json: String, filename: String) {
-        pendingExportJson = json
-        runOnUiThread {
-            exportJsonLauncher.launch(filename)
+    fun performApkDownloadAndInstall() {
+        ioExecutor.execute {
+            emitOtaStatus(otaManager.buildStatusJson(apkUpgradeRequired = true, downloading = true, downloadProgress = 2, message = "Downloading new APK…"))
+            val apkFile = otaManager.downloadApkFile { pct ->
+                emitOtaStatus(otaManager.buildStatusJson(apkUpgradeRequired = true, downloading = true, downloadProgress = pct, message = "Downloading APK ($pct%)…"))
+            }
+            if (apkFile == null || !apkFile.exists()) {
+                emitOtaStatus(otaManager.buildStatusJson(apkUpgradeRequired = true, downloading = false, message = "Download failed. Please try again."))
+                return@execute
+            }
+            emitOtaStatus(otaManager.buildStatusJson(apkUpgradeRequired = true, downloading = false, downloadProgress = 100, message = "Opening installer…"))
+            runOnUiThread { launchApkInstaller(apkFile) }
         }
     }
 
+    private fun launchApkInstaller(apkFile: File) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                emitToast("Allow 'Install unknown apps' to update.")
+                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                return
+            }
+            val apkUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apkFile)
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(installIntent)
+        } catch (_: Exception) {
+            emitToast("Could not open APK installer.")
+        }
+    }
+
+    fun startJsonExport(json: String, filename: String) {
+        pendingExportJson = json
+        runOnUiThread { exportJsonLauncher.launch(filename) }
+    }
+
     fun startJsonImport() {
+        runOnUiThread { importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+    }
+
+    private fun emitOtaStatus(statusJson: String) {
         runOnUiThread {
-            importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            webView.evaluateJavascript("window.__apexOtaCallback && window.__apexOtaCallback($statusJson);", null)
         }
     }
 

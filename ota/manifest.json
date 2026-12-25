@@ -1,11 +1,14 @@
 {
-  "otaVersion": "1.1.0",
-  "otaVersionCode": 3,
-  "minApkVersionCode": 1,
+  "otaVersion": "2.0.0",
+  "otaVersionCode": 4,
+  "minApkVersionCode": 2,
+  "latestApkVersionCode": 2,
+  "latestApkVersionName": "2.0.0",
   "bundleUrl": "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip",
-  "sha256": "0099ce733bfec8df58db4264eeb67bd85edca3a5362d2019d7c9210965c17f0d",
-  "sizeBytes": 1225381,
-  "publishedAt": "2026-12-25T19:49:32.825Z",
-  "releaseNotes": "Clean Light UI redesign, 0% fresh start default, safe data preservation on updates, and in-app OTA Update Popup!",
+  "sha256": "0e2c740f0756b5a558cd1076d51824845d6108a4c398d47c68302ca90f7e7335",
+  "sizeBytes": 1227514,
+  "publishedAt": "2026-12-25T20:08:59.587Z",
+  "releaseNotes": "Native Lottie loading splash, atomic device storage, zero text-selection popup, seamless white bars, auto-update on launch & in-app APK installer!",
+  "apkDirectUrl": "https://github.com/mmpoddas/APEX27/releases/download/v2.0.0/APEX27-v2.0.0-release.apk",
   "apkDownloadUrl": "https://github.com/mmpoddas/APEX27/releases/latest"
 }

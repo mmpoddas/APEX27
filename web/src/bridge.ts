@@ -2,8 +2,16 @@ import type { OtaStatus } from './types';
 
 interface NativeApexBridge {
   getAppInfo(): string;
-  checkOtaUpdate(repoUrl: string): void;
+  checkOtaUpdate(ignored: string): void;
   applyOtaUpdate(): void;
+  downloadAndInstallApk(): void;
+  loadNativeState(): string;
+  saveNativeState(json: string): void;
+  saveNativeImage(id: string, dataUrl: string): void;
+  loadNativeImage(id: string): string;
+  getAllNativeImageIds(): string;
+  getStorageInfo(): string;
+  hapticTick(): void;
   scheduleDailyReminder(hour: number, minute: number, enabled: boolean): void;
   scheduleTimerAlarm(secondsFromNow: number, title: string, body: string, id: number): void;
   cancelTimerAlarm(id: number): void;
@@ -32,26 +40,93 @@ export function getAppInfo(): OtaStatus {
     try {
       return JSON.parse(window.ApexNative.getAppInfo()) as OtaStatus;
     } catch {
-      // ignore parse errors
+      // ignore
     }
   }
   return {
     isAndroid: false,
-    apkVersionName: 'Web',
-    apkVersionCode: 1,
-    otaVersion: '1.0.0',
-    otaVersionCode: 1,
+    apkVersionName: '2.0.0',
+    apkVersionCode: 2,
+    otaVersion: '2.0.0',
+    otaVersionCode: 4,
     updateAvailable: false,
     apkUpgradeRequired: false,
   };
 }
 
-export function triggerOtaCheck(repoUrl: string): void {
-  window.ApexNative?.checkOtaUpdate(repoUrl);
+export function triggerOtaCheck(): void {
+  window.ApexNative?.checkOtaUpdate('');
 }
 
 export function triggerOtaApply(): void {
   window.ApexNative?.applyOtaUpdate();
+}
+
+export function triggerApkDownloadInstall(): void {
+  window.ApexNative?.downloadAndInstallApk();
+}
+
+export function loadNativeStateJson(): string {
+  try {
+    return window.ApexNative?.loadNativeState?.() || '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveNativeStateJson(json: string): void {
+  try {
+    if (window.ApexNative?.saveNativeState) {
+      window.ApexNative.saveNativeState(json);
+    } else {
+      window.ApexNative?.saveMirrorBackup?.(json);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function saveNativeImage(id: string, dataUrl: string): boolean {
+  try {
+    if (window.ApexNative?.saveNativeImage) {
+      window.ApexNative.saveNativeImage(id, dataUrl);
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+export function loadNativeImage(id: string): string | null {
+  try {
+    const val = window.ApexNative?.loadNativeImage?.(id);
+    return val ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getAllNativeImageIds(): string[] {
+  try {
+    const raw = window.ApexNative?.getAllNativeImageIds?.();
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function getNativeStorageInfo(): { kb: number; images: number; nativeBacked: boolean } | null {
+  try {
+    const raw = window.ApexNative?.getStorageInfo?.();
+    return raw ? (JSON.parse(raw) as { kb: number; images: number; nativeBacked: boolean }) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function hapticTick(): void {
+  window.ApexNative?.hapticTick?.();
 }
 
 export function setDailyReminder(timeHHMM: string, enabled: boolean): void {
@@ -112,10 +187,6 @@ export function playBlockStopBeep(): void {
   } catch {
     // autoplay restriction
   }
-}
-
-export function saveMirrorBackup(json: string): void {
-  window.ApexNative?.saveMirrorBackup(json);
 }
 
 export function exportJsonBackup(json: string, filename: string): boolean {

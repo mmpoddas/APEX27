@@ -72,7 +72,7 @@ export const TEXT: Record<string, { en: string; si: string }> = {
   monthlyGraph: { en: 'Daily Study Hours', si: 'දෛනික අධ්‍යයන පැය' },
   distractionContract: { en: 'Distraction Killer Contract', si: 'බාධා නසන ගිවිසුම' },
   logTodayHours: { en: 'Log Hours', si: 'පැය සටහන්' },
-  otaUpdates: { en: 'App Updates (GitHub OTA)', si: 'App යාවත්කාලීන' },
+  otaUpdates: { en: 'App Updates', si: 'යාවත්කාලීන කිරීම්' },
 };
 
 export function tr(key: keyof typeof TEXT, lang: Language): string {

@@ -226,5 +226,7 @@ export interface OtaStatus {
   releaseNotes?: string;
   checking?: boolean;
   downloading?: boolean;
+  downloadProgress?: number;
+  hasDirectApk?: boolean;
   message?: string;
 }

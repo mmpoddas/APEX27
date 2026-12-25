@@ -12,27 +12,27 @@ const MANIFEST_PATH = path.join(OTA_DIR, 'manifest.json');
 const args = process.argv.slice(2);
 const versionArg = args.find((a) => a.startsWith('--version='))?.split('=')[1];
 const notesArg = args.find((a) => a.startsWith('--notes='))?.split('=')[1]
-  ?? 'APEX 27 live update — all modules A–G optimized.';
-const minApkArg = Number(args.find((a) => a.startsWith('--min-apk='))?.split('=')[1] ?? 1);
+  ?? 'Improvements, faster performance, and bug fixes.';
+const minApkArg = Number(args.find((a) => a.startsWith('--min-apk='))?.split('=')[1] ?? 2);
+const latestApkCodeArg = Number(args.find((a) => a.startsWith('--apk-code='))?.split('=')[1] ?? minApkArg);
+const latestApkNameArg = args.find((a) => a.startsWith('--apk-name='))?.split('=')[1] ?? versionArg ?? '2.0.0';
+const apkDirectUrlArg = args.find((a) => a.startsWith('--apk-url='))?.split('=')[1]
+  ?? `https://github.com/mmpoddas/APEX27/releases/download/v${latestApkNameArg}/APEX27-v${latestApkNameArg}-release.apk`;
 
 if (!fs.existsSync(DIST_DIR)) {
   throw new Error('web/dist does not exist. Run "npm run build" in web/ first.');
 }
 
-// 1. Copy web/dist to Android bundled assets/www
 fs.rmSync(ANDROID_ASSETS_DIR, { recursive: true, force: true });
 fs.mkdirSync(ANDROID_ASSETS_DIR, { recursive: true });
 fs.cpSync(DIST_DIR, ANDROID_ASSETS_DIR, { recursive: true });
 
-// 2. Read previous manifest to bump versionCode cleanly
 fs.mkdirSync(OTA_DIR, { recursive: true });
 let prevCode = 0;
-let prevVersion = '1.0.0';
 if (fs.existsSync(MANIFEST_PATH)) {
   try {
     const prev = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
     prevCode = Number(prev.otaVersionCode || 0);
-    prevVersion = String(prev.otaVersion || '1.0.0');
   } catch {
     // ignore
   }
@@ -40,9 +40,8 @@ if (fs.existsSync(MANIFEST_PATH)) {
 
 const nextCode = prevCode + 1;
 const pkg = JSON.parse(fs.readFileSync(path.resolve('web/package.json'), 'utf8'));
-const nextVersion = versionArg || pkg.version || prevVersion;
+const nextVersion = versionArg || pkg.version || '2.0.0';
 
-// 3. Create deterministic zip of web/dist contents (using python3 zipfile so it works everywhere without zip binary)
 if (fs.existsSync(BUNDLE_ZIP)) fs.unlinkSync(BUNDLE_ZIP);
 const pyCmd = `python3 -c "
 import os, zipfile
@@ -68,19 +67,21 @@ const manifest = {
   otaVersion: nextVersion,
   otaVersionCode: nextCode,
   minApkVersionCode: minApkArg,
+  latestApkVersionCode: latestApkCodeArg,
+  latestApkVersionName: latestApkNameArg,
   bundleUrl: 'https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip',
   sha256,
   sizeBytes: zipBytes.length,
   publishedAt: new Date().toISOString(),
   releaseNotes: notesArg,
+  apkDirectUrl: apkDirectUrlArg,
   apkDownloadUrl: 'https://github.com/mmpoddas/APEX27/releases/latest',
 };
 
 fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + '\n');
-// Also embed bundled manifest inside assets/www so APK knows its built-in OTA version
 fs.writeFileSync(path.join(ANDROID_ASSETS_DIR, 'ota-meta.json'), JSON.stringify({
   otaVersion: nextVersion,
   otaVersionCode: nextCode,
 }, null, 2) + '\n');
 
-console.log(`OTA packaged: v${nextVersion} (code ${nextCode}), ${(zipBytes.length / 1024).toFixed(1)} KB, sha256=${sha256.slice(0, 12)}...`);
+console.log(`OTA packaged: v${nextVersion} (code ${nextCode}, minApk=${minApkArg}, latestApk=v${latestApkNameArg}/${latestApkCodeArg}), ${(zipBytes.length / 1024).toFixed(1)} KB`);

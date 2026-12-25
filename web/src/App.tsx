@@ -21,8 +21,10 @@ import { createFreshState, createSampleState } from './data/sampleData';
 import {
   exportJsonBackup,
   getAppInfo,
+  hapticTick,
   requestImportJson,
   setDailyReminder,
+  triggerApkDownloadInstall,
   triggerOtaApply,
   triggerOtaCheck,
 } from './bridge';
@@ -220,7 +222,10 @@ export function App() {
   return (
     <Layout
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={(tab) => {
+        hapticTick();
+        setActiveTab(tab);
+      }}
       language={state.settings.language}
       onToggleLanguage={() =>
         setState((p) =>
@@ -339,25 +344,34 @@ export function App() {
         }}
         otaStatus={otaStatus}
         onCheckOta={() => {
-          setOtaStatus((p) => ({ ...p, checking: true, message: 'Checking GitHub...' }));
-          triggerOtaCheck(state.settings.otaRepoUrl);
+          setOtaStatus((p) => ({ ...p, checking: true, message: 'Checking for updates…' }));
+          triggerOtaCheck();
         }}
         onApplyOta={() => {
-          setOtaStatus((p) => ({ ...p, downloading: true }));
+          setOtaStatus((p) => ({ ...p, downloading: true, downloadProgress: 5 }));
           setOtaPopupOpen(true);
           triggerOtaApply();
         }}
+        onInstallApk={() => {
+          setOtaStatus((p) => ({ ...p, downloading: true, downloadProgress: 2 }));
+          setOtaPopupOpen(true);
+          triggerApkDownloadInstall();
+        }}
       />
 
-      {/* In-App Live OTA Update Popup Modal */}
+      {/* In-App Live OTA / APK Update Popup Modal */}
       <OtaUpdateModal
         open={otaPopupOpen}
         onClose={() => setOtaPopupOpen(false)}
         language={state.settings.language}
         otaStatus={otaStatus}
         onUpdateNow={() => {
-          setOtaStatus((p) => ({ ...p, downloading: true }));
+          setOtaStatus((p) => ({ ...p, downloading: true, downloadProgress: 5 }));
           triggerOtaApply();
+        }}
+        onInstallApk={() => {
+          setOtaStatus((p) => ({ ...p, downloading: true, downloadProgress: 2 }));
+          triggerApkDownloadInstall();
         }}
       />
 

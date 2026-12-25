@@ -1,5 +1,11 @@
 import type { AppState } from './types';
-import { saveMirrorBackup } from './bridge';
+import {
+  getAllNativeImageIds,
+  loadNativeImage,
+  loadNativeStateJson,
+  saveNativeImage,
+  saveNativeStateJson,
+} from './bridge';
 import { createFreshState } from './data/sampleData';
 
 const DB_NAME = 'apex27_os_db';
@@ -25,14 +31,9 @@ function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-/**
- * Safely merges any saved user state with current defaults so OTA updates
- * NEVER wipe or corrupt edited user data (progress, logs, vow, mistakes, API key, etc.).
- */
 export function mergeStateWithDefaults(saved: Partial<AppState>): AppState {
   const base = createFreshState(saved.settings?.geminiApiKey || '');
 
-  // Merge syllabus by unit id, keeping all user mastery/checks/notes/weeks intact
   const savedUnitMap = new Map((saved.syllabus || []).map((u) => [u.id, u]));
   const mergedSyllabus = base.syllabus.map((defUnit) => {
     const userUnit = savedUnitMap.get(defUnit.id);
@@ -48,7 +49,6 @@ export function mergeStateWithDefaults(saved: Partial<AppState>): AppState {
     };
   });
 
-  // Merge past papers by key, preserving user ticks & lock states
   const savedPaperMap = new Map((saved.pastPapers || []).map((p) => [p.key, p]));
   const mergedPapers = base.pastPapers.map((dp) => {
     const up = savedPaperMap.get(dp.key);
@@ -59,10 +59,7 @@ export function mergeStateWithDefaults(saved: Partial<AppState>): AppState {
     ...base,
     ...saved,
     version: Math.max(base.version, saved.version || 1),
-    settings: {
-      ...base.settings,
-      ...(saved.settings || {}),
-    },
+    settings: { ...base.settings, ...(saved.settings || {}) },
     syllabus: mergedSyllabus,
     pastPapers: mergedPapers,
     studyLogs: Array.isArray(saved.studyLogs) ? saved.studyLogs : base.studyLogs,
@@ -89,6 +86,17 @@ export function mergeStateWithDefaults(saved: Partial<AppState>): AppState {
 }
 
 export async function loadAppState(): Promise<AppState | null> {
+  // 1. PRIMARY: Real Android Native Internal File Storage (survives WebView cache clears & updates!)
+  const nativeRaw = loadNativeStateJson();
+  if (nativeRaw) {
+    try {
+      return mergeStateWithDefaults(JSON.parse(nativeRaw) as Partial<AppState>);
+    } catch {
+      // fall through
+    }
+  }
+
+  // 2. Fallback / Migration from IndexedDB (preserves v1.0 / v1.1 data seamlessly into native storage!)
   try {
     const db = await openDb();
     const state = await new Promise<AppState | undefined>((resolve, reject) => {
@@ -97,25 +105,43 @@ export async function loadAppState(): Promise<AppState | null> {
       req.onsuccess = () => resolve(req.result as AppState | undefined);
       req.onerror = () => reject(req.error);
     });
-    if (state) return mergeStateWithDefaults(state);
+    if (state) {
+      const merged = mergeStateWithDefaults(state);
+      saveNativeStateJson(JSON.stringify(merged));
+      return merged;
+    }
   } catch {
     // fallback to localStorage
   }
+
+  // 3. Fallback from LocalStorage
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) return mergeStateWithDefaults(JSON.parse(raw) as Partial<AppState>);
+    if (raw) {
+      const merged = mergeStateWithDefaults(JSON.parse(raw) as Partial<AppState>);
+      saveNativeStateJson(JSON.stringify(merged));
+      return merged;
+    }
   } catch {
     // ignore
   }
   return null;
 }
 
-let mirrorTimeout: ReturnType<typeof setTimeout> | null = null;
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 export async function saveAppState(state: AppState): Promise<void> {
   const stamped: AppState = { ...state, updatedAt: new Date().toISOString() };
+  const json = JSON.stringify(stamped);
+
+  // Immediately write to native atomic file storage (debounced 250ms for silky 60fps typing/sliders)
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveNativeStateJson(json);
+  }, 250);
+
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(stamped));
+    localStorage.setItem(LS_KEY, json);
   } catch {
     // quota fallback
   }
@@ -128,21 +154,13 @@ export async function saveAppState(state: AppState): Promise<void> {
       tx.onerror = () => reject(tx.error);
     });
   } catch {
-    // ignore if IDB unavailable
+    // ignore
   }
-
-  // Debounced native mirror backup to internal storage so data survives cache clears
-  if (mirrorTimeout) clearTimeout(mirrorTimeout);
-  mirrorTimeout = setTimeout(() => {
-    try {
-      saveMirrorBackup(JSON.stringify(stamped));
-    } catch {
-      // noop
-    }
-  }, 1000);
 }
 
 export async function saveMistakeImage(id: string, dataUrl: string): Promise<void> {
+  // Store as real native image file in filesDir/vault_images/ when on Android!
+  if (saveNativeImage(id, dataUrl)) return;
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
@@ -161,6 +179,8 @@ export async function saveMistakeImage(id: string, dataUrl: string): Promise<voi
 }
 
 export async function getMistakeImage(id: string): Promise<string | null> {
+  const nativeImg = loadNativeImage(id);
+  if (nativeImg) return nativeImg;
   try {
     const db = await openDb();
     const res = await new Promise<string | undefined>((resolve, reject) => {
@@ -182,6 +202,10 @@ export async function getMistakeImage(id: string): Promise<string | null> {
 
 export async function getAllMistakeImages(): Promise<Record<string, string>> {
   const result: Record<string, string> = {};
+  for (const id of getAllNativeImageIds()) {
+    const data = loadNativeImage(id);
+    if (data) result[id] = data;
+  }
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
@@ -191,7 +215,8 @@ export async function getAllMistakeImages(): Promise<Record<string, string>> {
       req.onsuccess = () => {
         const cursor = req.result;
         if (cursor) {
-          result[String(cursor.key)] = String(cursor.value);
+          const key = String(cursor.key);
+          if (!result[key]) result[key] = String(cursor.value);
           cursor.continue();
         } else {
           resolve();
@@ -206,14 +231,15 @@ export async function getAllMistakeImages(): Promise<Record<string, string>> {
 }
 
 export async function restoreMistakeImages(images: Record<string, string>): Promise<void> {
+  for (const [k, v] of Object.entries(images)) {
+    saveNativeImage(k, v);
+  }
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_IMAGES, 'readwrite');
       const store = tx.objectStore(STORE_IMAGES);
-      for (const [k, v] of Object.entries(images)) {
-        store.put(v, k);
-      }
+      for (const [k, v] of Object.entries(images)) store.put(v, k);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
