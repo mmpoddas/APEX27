@@ -1,0 +1,59 @@
+name: Publish Live OTA Update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'scripts/package-ota.mjs'
+  workflow_dispatch:
+    inputs:
+      ota_version:
+        description: 'OTA version label (e.g. 1.0.1)'
+        required: false
+      release_notes:
+        description: 'Release notes shown in app'
+        required: false
+      min_apk_version_code:
+        description: 'Minimum APK versionCode required (bump only for native Kotlin changes)'
+        required: false
+        default: '1'
+
+permissions:
+  contents: write
+
+jobs:
+  publish-ota:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install & Build Web Bundle
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package OTA Bundle & Manifest
+        run: |
+          VER="${{ github.event.inputs.ota_version }}"
+          NOTES="${{ github.event.inputs.release_notes || 'Auto live update from GitHub main branch' }}"
+          MIN_APK="${{ github.event.inputs.min_apk_version_code || '1' }}"
+          node scripts/package-ota.mjs ${VER:+--version="$VER"} --notes="$NOTES" --min-apk="$MIN_APK"
+
+      - name: Commit updated OTA bundle
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ota/bundle.zip ota/manifest.json android/app/src/main/assets/www
+          if git diff --cached --quiet; then
+            echo "No OTA changes to commit."
+          else
+            git commit -m "chore(ota): publish live bundle update [skip ci]"
+            git push
+          fi

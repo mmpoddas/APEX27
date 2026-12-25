@@ -1,0 +1,139 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+  }
+
+  html, body {
+    background-color: #0B0F19;
+    color: #F1F5F9;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Sinhala', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Custom sleek scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #070A12;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #25314B;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #38BDF8;
+  }
+}
+
+@layer components {
+  .glass-card {
+    background: linear-gradient(145deg, rgba(19, 26, 42, 0.92), rgba(14, 20, 34, 0.88));
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  .glass-card-hover {
+    @apply glass-card transition-all duration-200;
+  }
+  .glass-card-hover:hover {
+    border-color: rgba(56, 189, 248, 0.28);
+    transform: translateY(-1px);
+  }
+
+  .obsidian-input {
+    @apply bg-[#0B0F19]/90 border border-slate-700/70 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400/70 focus:ring-1 focus:ring-sky-400/40 transition-colors;
+  }
+
+  .obsidian-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none;
+  }
+
+  .subject-pill-maths {
+    @apply bg-amber-500/15 text-amber-300 border border-amber-500/30;
+  }
+  .subject-pill-physics {
+    @apply bg-sky-500/15 text-sky-300 border border-sky-500/30;
+  }
+  .subject-pill-chemistry {
+    @apply bg-emerald-500/15 text-emerald-300 border border-emerald-500/30;
+  }
+}
+
+/* KaTeX dark mode polish */
+.katex {
+  font-size: 1.03em;
+  color: #E2E8F0;
+}
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.5rem 0;
+  margin: 0.4rem 0 !important;
+}
+
+.war-grid-bg {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(56, 189, 248, 0.09), transparent),
+    radial-gradient(ellipse 60% 40% at 95% 20%, rgba(16, 185, 129, 0.06), transparent),
+    radial-gradient(ellipse 50% 40% at 5% 80%, rgba(245, 158, 11, 0.05), transparent),
+    linear-gradient(rgba(148, 163, 184, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+
+/* Safe area helpers */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+}
+
+/* Custom range slider */
+input[type='range'].apex-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: #1E293B;
+  outline: none;
+}
+input[type='range'].apex-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--thumb-color, #38BDF8);
+  border: 2px solid #0B0F19;
+  box-shadow: 0 0 10px var(--thumb-color, rgba(56, 189, 248, 0.6));
+  cursor: pointer;
+}
+
+@keyframes pulse-border {
+  0%, 100% { border-color: rgba(239, 68, 68, 0.4); }
+  50% { border-color: rgba(239, 68, 68, 0.95); }
+}
+.animate-pulse-border {
+  animation: pulse-border 2s ease-in-out infinite;
+}
+
+/* Tab transition */
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.view-enter {
+  animation: fadeSlideUp 0.2s ease-out;
+}

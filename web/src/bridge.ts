@@ -1,0 +1,155 @@
+import type { OtaStatus } from './types';
+
+interface NativeApexBridge {
+  getAppInfo(): string;
+  checkOtaUpdate(repoUrl: string): void;
+  applyOtaUpdate(): void;
+  scheduleDailyReminder(hour: number, minute: number, enabled: boolean): void;
+  scheduleTimerAlarm(secondsFromNow: number, title: string, body: string, id: number): void;
+  cancelTimerAlarm(id: number): void;
+  setKeepScreenOn(enabled: boolean): void;
+  vibrate(ms: number): void;
+  playAlertTone(): void;
+  saveMirrorBackup(json: string): void;
+  exportJsonFile(json: string, filename: string): void;
+  requestImportJsonFile(): void;
+  openExternalUrl(url: string): void;
+}
+
+declare global {
+  interface Window {
+    ApexNative?: NativeApexBridge;
+    __apexOtaCallback?: (payload: OtaStatus) => void;
+    __apexImportCallback?: (json: string) => void;
+    __apexToastCallback?: (message: string) => void;
+  }
+}
+
+export const isAndroidNative = (): boolean => typeof window !== 'undefined' && !!window.ApexNative;
+
+export function getAppInfo(): OtaStatus {
+  if (window.ApexNative) {
+    try {
+      return JSON.parse(window.ApexNative.getAppInfo()) as OtaStatus;
+    } catch {
+      // ignore parse errors
+    }
+  }
+  return {
+    isAndroid: false,
+    apkVersionName: 'Web',
+    apkVersionCode: 1,
+    otaVersion: '1.0.0',
+    otaVersionCode: 1,
+    updateAvailable: false,
+    apkUpgradeRequired: false,
+  };
+}
+
+export function triggerOtaCheck(repoUrl: string): void {
+  window.ApexNative?.checkOtaUpdate(repoUrl);
+}
+
+export function triggerOtaApply(): void {
+  window.ApexNative?.applyOtaUpdate();
+}
+
+export function setDailyReminder(timeHHMM: string, enabled: boolean): void {
+  const [hStr, mStr] = timeHHMM.split(':');
+  const hour = Number.isFinite(Number(hStr)) ? Number(hStr) : 23;
+  const minute = Number.isFinite(Number(mStr)) ? Number(mStr) : 55;
+  window.ApexNative?.scheduleDailyReminder(hour, minute, enabled);
+}
+
+export function scheduleTimerAlarm(secondsFromNow: number, title: string, body: string, id = 101): void {
+  if (secondsFromNow <= 0) return;
+  window.ApexNative?.scheduleTimerAlarm(Math.round(secondsFromNow), title, body, id);
+}
+
+export function cancelTimerAlarm(id = 101): void {
+  window.ApexNative?.cancelTimerAlarm(id);
+}
+
+export function setKeepScreenOn(enabled: boolean): void {
+  window.ApexNative?.setKeepScreenOn(enabled);
+}
+
+export function vibrate(ms = 120): void {
+  if (window.ApexNative) {
+    window.ApexNative.vibrate(ms);
+  } else if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+    try {
+      navigator.vibrate(ms);
+    } catch {
+      // noop
+    }
+  }
+}
+
+export function playBlockStopBeep(): void {
+  if (window.ApexNative) {
+    window.ApexNative.playAlertTone();
+    return;
+  }
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const notes = [880, 660, 880, 1046];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + i * 0.18 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.18);
+      osc.stop(ctx.currentTime + i * 0.18 + 0.17);
+    });
+  } catch {
+    // autoplay restriction
+  }
+}
+
+export function saveMirrorBackup(json: string): void {
+  window.ApexNative?.saveMirrorBackup(json);
+}
+
+export function exportJsonBackup(json: string, filename: string): boolean {
+  if (window.ApexNative) {
+    window.ApexNative.exportJsonFile(json, filename);
+    return true;
+  }
+  try {
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function requestImportJson(onWebFile: (file: File) => void): void {
+  if (window.ApexNative) {
+    window.ApexNative.requestImportJsonFile();
+    return;
+  }
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.onchange = () => {
+    const file = input.files?.[0];
+    if (file) onWebFile(file);
+  };
+  input.click();
+}
