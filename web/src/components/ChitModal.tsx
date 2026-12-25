@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Plus, CheckCircle2, Trash2, CalendarPlus, Sparkles, Clock } from 'lucide-react';
+import { X, Plus, CheckCircle2, Trash2, CalendarPlus, Clock } from 'lucide-react';
 import type { ChitItem, Language, Subject } from '../types';
 import { SUBJECT_META } from '../i18n';
 import { todayISO, uid } from '../db';
@@ -58,40 +58,33 @@ export const ChitModal: React.FC<ChitModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm">
-      <div className="w-full sm:max-w-xl max-h-[90vh] flex flex-col glass-card rounded-t-3xl sm:rounded-2xl border border-slate-700/70 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-sm">
+      <div className="modal-pop w-full sm:max-w-lg max-h-[88vh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-extrabold text-white flex items-center gap-2">
-              <Sparkles className="w-4.5 h-4.5 text-amber-400" />
-              {language === 'en' ? '“The Chit” & Spaced Recall (+3/+7/+14)' : '“චිට් එක” හා නැවත සිහිපත් කිරීම්'}
+            <h2 className="text-lg font-extrabold text-slate-900">
+              {language === 'en' ? 'Quick Chit & Recall' : 'චිට් එක හා සිහිපත් කිරීම්'}
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {language === 'en'
-                ? 'Capture forgotten formulas, doubts & class notes in 3 seconds'
-                : 'අමතක වූ සූත්‍ර හා සැක තත්පර 3න් සටහන් කරන්න'}
+            <p className="text-xs text-slate-500 mt-0.5">
+              {language === 'en' ? 'Save formulas, doubts & +3/+7/+14 recalls' : 'අමතක වූ සූත්‍ර හා සැක ඉක්මනින් සටහන් කරන්න'}
             </p>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white"
-          >
+          <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-100 text-slate-500">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Quick Capture Form */}
-        <form onSubmit={handleSubmit} className="p-4 border-b border-slate-800/60 bg-[#0B0F19]/50 space-y-3">
+        <form onSubmit={handleSubmit} className="p-4 border-b border-slate-100 bg-slate-50/70 space-y-3">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={2}
             placeholder={
               language === 'en'
-                ? 'Jot formula, concept or doubt (supports $LaTeX$ e.g. $F = BIl$)...'
-                : 'සූත්‍රය, සංකල්පය හෝ සැකය ලියන්න ($LaTeX$ සහය දක්වයි)...'
+                ? 'Type formula or doubt (supports $LaTeX$ e.g. $F=BIl$)...'
+                : 'සූත්‍රය හෝ සැකය ලියන්න ($LaTeX$ සහය දක්වයි)...'
             }
-            className="obsidian-input w-full resize-none"
+            className="apex-input w-full resize-none"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -100,41 +93,36 @@ export const ChitModal: React.FC<ChitModalProps> = ({
                   key={s}
                   type="button"
                   onClick={() => setSubject(s)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
                     subject === s
                       ? `${SUBJECT_META[s].bgClass} ${SUBJECT_META[s].textClass} ${SUBJECT_META[s].borderClass}`
-                      : 'border-slate-700/70 text-slate-400 hover:text-slate-200'
+                      : 'border-slate-200 bg-white text-slate-500'
                   }`}
                 >
                   {language === 'en' ? SUBJECT_META[s].shortEn : SUBJECT_META[s].shortSi}
                 </button>
               ))}
             </div>
-            <button
-              type="submit"
-              disabled={!text.trim()}
-              className="obsidian-btn bg-amber-500 text-slate-950 font-bold hover:brightness-110 py-1.5 px-4 text-xs"
-            >
+            <button type="submit" disabled={!text.trim()} className="apex-btn-primary py-2 px-4 text-xs rounded-full">
               <Plus className="w-4 h-4" />
-              {language === 'en' ? 'Capture Chit' : 'සටහන් කරන්න'}
+              {language === 'en' ? 'Save Chit' : 'සුරකින්න'}
             </button>
           </div>
         </form>
 
-        {/* Filter Tabs */}
         <div className="px-4 pt-3 flex items-center gap-2">
           {([
-            ['due', language === 'en' ? 'Due Today' : 'අද කළ යුතු'],
-            ['all', language === 'en' ? 'All Queue' : 'සියල්ල'],
-            ['done', language === 'en' ? 'Completed' : 'අවසන්'],
+            ['due', language === 'en' ? 'Due Today' : 'අද'],
+            ['all', language === 'en' ? 'All' : 'සියල්ල'],
+            ['done', language === 'en' ? 'Done' : 'අවසන්'],
           ] as const).map(([key, label]) => (
             <button
               key={key}
               onClick={() => setFilter(key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
                 filter === key
-                  ? 'bg-sky-500/20 text-sky-300 border border-sky-400/30'
-                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  ? 'bg-[#2563EB] text-white'
+                  : 'bg-slate-100 text-slate-500 hover:text-slate-800'
               }`}
             >
               {label}
@@ -142,25 +130,22 @@ export const ChitModal: React.FC<ChitModalProps> = ({
           ))}
         </div>
 
-        {/* List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
           {filtered.length === 0 ? (
-            <p className="text-center text-sm text-slate-500 py-8">
-              {language === 'en' ? 'No items in this view — clear mind, sharp focus.' : 'මෙහි අයිතම කිසිවක් නැත.'}
+            <p className="text-center text-sm text-slate-400 py-10">
+              {language === 'en' ? 'Nothing pending here!' : 'මෙහි අයිතම නොමැත.'}
             </p>
           ) : (
             filtered.map((item) => (
               <div
                 key={item.id}
-                className={`rounded-xl border p-3 flex items-start gap-3 transition-colors ${
-                  item.completed
-                    ? 'border-slate-800 bg-slate-900/40 opacity-60'
-                    : 'border-slate-700/70 bg-[#131A2A]/90'
+                className={`rounded-2xl border p-3.5 flex items-start gap-3 transition-colors ${
+                  item.completed ? 'border-slate-100 bg-slate-50 opacity-65' : 'border-slate-200 bg-white'
                 }`}
               >
                 <button
                   onClick={() => onToggleChit(item.id)}
-                  className={`mt-0.5 shrink-0 ${item.completed ? 'text-emerald-400' : 'text-slate-500 hover:text-emerald-400'}`}
+                  className={`mt-0.5 shrink-0 ${item.completed ? 'text-emerald-600' : 'text-slate-300 hover:text-blue-600'}`}
                 >
                   <CheckCircle2 className="w-5 h-5" />
                 </button>
@@ -170,15 +155,15 @@ export const ChitModal: React.FC<ChitModalProps> = ({
                       {language === 'en' ? SUBJECT_META[item.subject].shortEn : SUBJECT_META[item.subject].shortSi}
                     </span>
                     {item.type === 'recall' && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30">
-                        Day +{item.intervalDays ?? 3} Recall
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                        Day +{item.intervalDays ?? 3}
                       </span>
                     )}
-                    <span className="text-[10px] text-slate-500 flex items-center gap-1">
+                    <span className="text-[10px] text-slate-400 flex items-center gap-1">
                       <Clock className="w-3 h-3" /> {item.dueDate}
                     </span>
                   </div>
-                  <p className={`text-sm ${item.completed ? 'line-through text-slate-500' : 'text-slate-100'}`}>
+                  <p className={`text-sm ${item.completed ? 'line-through text-slate-400' : 'text-slate-800'}`}>
                     <MathText text={item.text} />
                   </p>
                 </div>
@@ -186,17 +171,17 @@ export const ChitModal: React.FC<ChitModalProps> = ({
                   {!item.completed && (
                     <button
                       onClick={() => onPushToTomorrow(item)}
-                      title={language === 'en' ? "Add to Tomorrow's Prep" : 'හෙට සැලසුමට එක් කරන්න'}
-                      className="p-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/25"
+                      className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100"
+                      title="Add to Tomorrow"
                     >
-                      <CalendarPlus className="w-3.5 h-3.5" />
+                      <CalendarPlus className="w-4 h-4" />
                     </button>
                   )}
                   <button
                     onClick={() => onDeleteChit(item.id)}
-                    className="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-500 hover:text-red-400"
+                    className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>

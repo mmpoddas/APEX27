@@ -1,5 +1,6 @@
 import type { AppState } from './types';
 import { saveMirrorBackup } from './bridge';
+import { createFreshState } from './data/sampleData';
 
 const DB_NAME = 'apex27_os_db';
 const DB_VERSION = 1;
@@ -15,17 +16,76 @@ function openDb(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      if (!db.objectStoreNames.contains(STORE_STATE)) {
-        db.createObjectStore(STORE_STATE);
-      }
-      if (!db.objectStoreNames.contains(STORE_IMAGES)) {
-        db.createObjectStore(STORE_IMAGES);
-      }
+      if (!db.objectStoreNames.contains(STORE_STATE)) db.createObjectStore(STORE_STATE);
+      if (!db.objectStoreNames.contains(STORE_IMAGES)) db.createObjectStore(STORE_IMAGES);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
   return dbPromise;
+}
+
+/**
+ * Safely merges any saved user state with current defaults so OTA updates
+ * NEVER wipe or corrupt edited user data (progress, logs, vow, mistakes, API key, etc.).
+ */
+export function mergeStateWithDefaults(saved: Partial<AppState>): AppState {
+  const base = createFreshState(saved.settings?.geminiApiKey || '');
+
+  // Merge syllabus by unit id, keeping all user mastery/checks/notes/weeks intact
+  const savedUnitMap = new Map((saved.syllabus || []).map((u) => [u.id, u]));
+  const mergedSyllabus = base.syllabus.map((defUnit) => {
+    const userUnit = savedUnitMap.get(defUnit.id);
+    if (!userUnit) return defUnit;
+    const savedSubMap = new Map((userUnit.subtopics || []).map((s) => [s.id, s]));
+    return {
+      ...defUnit,
+      ...userUnit,
+      subtopics: defUnit.subtopics.map((ds) => {
+        const us = savedSubMap.get(ds.id);
+        return us ? { ...ds, done: !!us.done } : ds;
+      }),
+    };
+  });
+
+  // Merge past papers by key, preserving user ticks & lock states
+  const savedPaperMap = new Map((saved.pastPapers || []).map((p) => [p.key, p]));
+  const mergedPapers = base.pastPapers.map((dp) => {
+    const up = savedPaperMap.get(dp.key);
+    return up ? { ...dp, ...up } : dp;
+  });
+
+  return {
+    ...base,
+    ...saved,
+    version: Math.max(base.version, saved.version || 1),
+    settings: {
+      ...base.settings,
+      ...(saved.settings || {}),
+    },
+    syllabus: mergedSyllabus,
+    pastPapers: mergedPapers,
+    studyLogs: Array.isArray(saved.studyLogs) ? saved.studyLogs : base.studyLogs,
+    classPapers: Array.isArray(saved.classPapers) ? saved.classPapers : base.classPapers,
+    mistakes: Array.isArray(saved.mistakes) ? saved.mistakes : base.mistakes,
+    chits: Array.isArray(saved.chits) ? saved.chits : base.chits,
+    distractions: Array.isArray(saved.distractions) && saved.distractions.length > 0
+      ? saved.distractions
+      : base.distractions,
+    tomorrowPrep: saved.tomorrowPrep
+      ? { ...base.tomorrowPrep, ...saved.tomorrowPrep }
+      : base.tomorrowPrep,
+    blueprint: saved.blueprint
+      ? {
+          chemistry: { ...base.blueprint.chemistry, ...(saved.blueprint.chemistry || {}) },
+          maths: { ...base.blueprint.maths, ...(saved.blueprint.maths || {}) },
+          physics: { ...base.blueprint.physics, ...(saved.blueprint.physics || {}) },
+        }
+      : base.blueprint,
+    coachHistory: Array.isArray(saved.coachHistory) && saved.coachHistory.length > 0
+      ? saved.coachHistory
+      : base.coachHistory,
+  };
 }
 
 export async function loadAppState(): Promise<AppState | null> {
@@ -37,13 +97,13 @@ export async function loadAppState(): Promise<AppState | null> {
       req.onsuccess = () => resolve(req.result as AppState | undefined);
       req.onerror = () => reject(req.error);
     });
-    if (state) return state;
+    if (state) return mergeStateWithDefaults(state);
   } catch {
     // fallback to localStorage
   }
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) return JSON.parse(raw) as AppState;
+    if (raw) return mergeStateWithDefaults(JSON.parse(raw) as Partial<AppState>);
   } catch {
     // ignore
   }
@@ -79,7 +139,7 @@ export async function saveAppState(state: AppState): Promise<void> {
     } catch {
       // noop
     }
-  }, 1500);
+  }, 1000);
 }
 
 export async function saveMistakeImage(id: string, dataUrl: string): Promise<void> {
@@ -95,7 +155,7 @@ export async function saveMistakeImage(id: string, dataUrl: string): Promise<voi
     try {
       localStorage.setItem(`apex27_img_${id}`, dataUrl);
     } catch {
-      // ignore quota error
+      // ignore
     }
   }
 }
@@ -164,10 +224,7 @@ export async function restoreMistakeImages(images: Record<string, string>): Prom
 
 export function todayISO(): string {
   const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 export function addDaysISO(dateStr: string, days: number): string {

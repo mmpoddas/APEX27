@@ -14,7 +14,6 @@ type Segment =
 
 function parseSegments(input: string): Segment[] {
   const result: Segment[] = [];
-  // Match $$...$$, $...$, or **...**
   const regex = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\*\*[^*\n]+?\*\*)/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -44,12 +43,10 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '' }) => {
   return (
     <span className={`whitespace-pre-wrap break-words ${className}`}>
       {segments.map((seg, idx) => {
-        if (seg.type === 'text') {
-          return <React.Fragment key={idx}>{seg.value}</React.Fragment>;
-        }
+        if (seg.type === 'text') return <React.Fragment key={idx}>{seg.value}</React.Fragment>;
         if (seg.type === 'bold') {
           return (
-            <strong key={idx} className="font-semibold text-white">
+            <strong key={idx} className="font-bold text-slate-900">
               {seg.value}
             </strong>
           );

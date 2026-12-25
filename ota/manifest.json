@@ -1,11 +1,11 @@
 {
-  "otaVersion": "1.0.0",
-  "otaVersionCode": 2,
+  "otaVersion": "1.1.0",
+  "otaVersionCode": 3,
   "minApkVersionCode": 1,
   "bundleUrl": "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip",
-  "sha256": "7fe0446e116502a2ac8e6c5837c0c9711c2269d88a58d10274d21f1af75ae717",
-  "sizeBytes": 1234388,
-  "publishedAt": "2026-12-25T18:28:43.705Z",
-  "releaseNotes": "Auto live update from GitHub main branch",
+  "sha256": "0099ce733bfec8df58db4264eeb67bd85edca3a5362d2019d7c9210965c17f0d",
+  "sizeBytes": 1225381,
+  "publishedAt": "2026-12-25T19:49:32.825Z",
+  "releaseNotes": "Clean Light UI redesign, 0% fresh start default, safe data preservation on updates, and in-app OTA Update Popup!",
   "apkDownloadUrl": "https://github.com/mmpoddas/APEX27/releases/latest"
 }

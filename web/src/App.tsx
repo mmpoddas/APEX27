@@ -11,6 +11,7 @@ import {
   addDaysISO,
   getAllMistakeImages,
   loadAppState,
+  mergeStateWithDefaults,
   restoreMistakeImages,
   saveAppState,
   todayISO,
@@ -28,6 +29,7 @@ import {
 import { Layout } from './components/Layout';
 import { ChitModal } from './components/ChitModal';
 import { SettingsModal } from './components/SettingsModal';
+import { OtaUpdateModal } from './components/OtaUpdateModal';
 import { Toast } from './components/Toast';
 import { DashboardView } from './views/DashboardView';
 import { SyllabusView } from './views/SyllabusView';
@@ -40,6 +42,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
   const [chitOpen, setChitOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [otaPopupOpen, setOtaPopupOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone?: 'info' | 'warn' } | null>(null);
   const [otaStatus, setOtaStatus] = useState<OtaStatus>(() => getAppInfo());
 
@@ -50,7 +53,7 @@ export function App() {
     }, 3200);
   }, []);
 
-  // Load initial state from IndexedDB / localStorage (or sample state on first launch)
+  // Load saved state with non-destructive migration; first-ever launch starts FRESH at 0%!
   useEffect(() => {
     let alive = true;
     void loadAppState().then((saved) => {
@@ -58,7 +61,7 @@ export function App() {
       if (saved && saved.syllabus?.length) {
         setState(saved);
       } else {
-        setState(createSampleState());
+        setState(createFreshState());
       }
     });
     return () => {
@@ -66,27 +69,25 @@ export function App() {
     };
   }, []);
 
-  // Persist every state change locally
+  // Persist every change locally
   useEffect(() => {
     if (!state) return;
     void saveAppState(state);
   }, [state]);
 
-  // Sync native daily reminder whenever settings change
+  // Sync native daily reminder
   useEffect(() => {
     if (!state) return;
     setDailyReminder(state.settings.reminderTime, state.settings.reminderEnabled);
   }, [state?.settings.reminderTime, state?.settings.reminderEnabled]);
 
-  // Register Android native callbacks for OTA & SAF JSON restore
+  // Register Android native callbacks — auto-pops in-app Update Modal when update arrives!
   useEffect(() => {
     window.__apexOtaCallback = (payload: OtaStatus) => {
       setOtaStatus((prev) => ({ ...prev, ...payload }));
-      if (payload.apkUpgradeRequired) {
-        showToast('Major update requires a new APK build!', 'warn');
-      } else if (payload.updateAvailable && !payload.downloading) {
-        showToast(`Live update v${payload.latestOtaVersion} available!`);
-      } else if (payload.message) {
+      if (payload.updateAvailable || payload.apkUpgradeRequired) {
+        setOtaPopupOpen(true);
+      } else if (payload.message && !payload.checking) {
         showToast(payload.message);
       }
     };
@@ -102,7 +103,7 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showToast]);
 
-  // Desktop keyboard shortcuts
+  // Keyboard shortcuts on desktop
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -110,6 +111,7 @@ export function App() {
       if (e.key === 'Escape') {
         setChitOpen(false);
         setSettingsOpen(false);
+        setOtaPopupOpen(false);
         return;
       }
       if (typing) return;
@@ -121,12 +123,7 @@ export function App() {
       else if (e.key.toLowerCase() === 'c') setChitOpen(true);
       else if (e.key.toLowerCase() === 'l') {
         setState((prev) =>
-          prev
-            ? {
-                ...prev,
-                settings: { ...prev.settings, language: prev.settings.language === 'en' ? 'si' : 'en' },
-              }
-            : prev,
+          prev ? { ...prev, settings: { ...prev.settings, language: prev.settings.language === 'en' ? 'si' : 'en' } } : prev,
         );
       }
     };
@@ -136,12 +133,12 @@ export function App() {
 
   const handleRestoreFromJsonText = async (json: string) => {
     try {
-      const parsed = JSON.parse(json) as { state?: AppState; images?: Record<string, string> } & Partial<AppState>;
-      const nextState = parsed.state && parsed.state.syllabus ? parsed.state : parsed.syllabus ? (parsed as AppState) : null;
-      if (!nextState) throw new Error('Invalid backup format');
+      const parsed = JSON.parse(json) as { state?: Partial<AppState>; images?: Record<string, string> } & Partial<AppState>;
+      const rawState = parsed.state && parsed.state.syllabus ? parsed.state : parsed.syllabus ? parsed : null;
+      if (!rawState) throw new Error('Invalid backup format');
       if (parsed.images) await restoreMistakeImages(parsed.images);
-      setState(nextState);
-      showToast('Backup restored successfully!');
+      setState(mergeStateWithDefaults(rawState));
+      showToast('Backup restored safely!');
     } catch {
       showToast('Invalid JSON backup file.', 'warn');
     }
@@ -176,7 +173,7 @@ export function App() {
         const intervals: Array<3 | 7 | 14> = [3, 7, 14];
         const newRecalls: ChitItem[] = intervals.map((d) => ({
           id: uid('rec'),
-          text: `Spaced Recall (Day +${d}): ${target.titleEn} / ${target.titleSi}`,
+          text: `Recall (Day +${d}): ${target.titleEn} / ${target.titleSi}`,
           subject: target.subject,
           type: 'recall',
           unitId: target.id,
@@ -186,7 +183,7 @@ export function App() {
           completed: false,
         }));
         nextChits = [...newRecalls, ...prev.chits];
-        showToast(`Scheduled +3 / +7 / +14 day recalls for ${target.titleEn}!`);
+        showToast(`Scheduled +3 / +7 / +14 recalls!`);
       }
       return {
         ...prev,
@@ -211,11 +208,9 @@ export function App() {
 
   if (!state) {
     return (
-      <div className="min-h-screen bg-[#0B0F19] flex flex-col items-center justify-center gap-4 text-slate-300">
-        <img src="./apex-icon.jpg" alt="APEX 27" className="w-16 h-16 rounded-2xl shadow-xl ring-1 ring-sky-400/40" />
-        <p className="text-sm font-bold tracking-widest uppercase text-sky-400 animate-pulse">
-          Booting APEX 27 War Room...
-        </p>
+      <div className="min-h-screen bg-[#F7F9FC] flex flex-col items-center justify-center gap-3">
+        <img src="./apex-icon.jpg" alt="APEX 27" className="w-16 h-16 rounded-full shadow-md" />
+        <p className="text-sm font-bold text-[#2563EB] animate-pulse">APEX 27</p>
       </div>
     );
   }
@@ -229,33 +224,21 @@ export function App() {
       language={state.settings.language}
       onToggleLanguage={() =>
         setState((p) =>
-          p
-            ? {
-                ...p,
-                settings: { ...p.settings, language: p.settings.language === 'en' ? 'si' : 'en' },
-              }
-            : p,
+          p ? { ...p, settings: { ...p.settings, language: p.settings.language === 'en' ? 'si' : 'en' } } : p,
         )
       }
       onOpenChit={() => setChitOpen(true)}
       onOpenSettings={() => setSettingsOpen(true)}
       dueRecallCount={dueRecallCount}
       otaStatus={otaStatus}
-      onApplyOta={() => {
-        setOtaStatus((p) => ({ ...p, downloading: true }));
-        triggerOtaApply();
-      }}
+      onOpenOtaPopup={() => setOtaPopupOpen(true)}
     >
       {activeTab === 'dashboard' && (
         <DashboardView
           state={state}
-          onUpdateSettings={(patch) =>
-            setState((p) => (p ? { ...p, settings: { ...p.settings, ...patch } } : p))
-          }
+          onUpdateSettings={(patch) => setState((p) => (p ? { ...p, settings: { ...p.settings, ...patch } } : p))}
           onUpsertLog={handleUpsertLog}
-          onUpdateDistractions={(distractions) =>
-            setState((p) => (p ? { ...p, distractions } : p))
-          }
+          onUpdateDistractions={(distractions) => setState((p) => (p ? { ...p, distractions } : p))}
           onShowToast={showToast}
         />
       )}
@@ -272,19 +255,13 @@ export function App() {
         <FocusView
           state={state}
           onUpdateUnit={handleUpdateUnit}
-          onUpdateTomorrowPrep={(tomorrowPrep) =>
-            setState((p) => (p ? { ...p, tomorrowPrep } : p))
-          }
+          onUpdateTomorrowPrep={(tomorrowPrep) => setState((p) => (p ? { ...p, tomorrowPrep } : p))}
           onToggleChit={(id) =>
             setState((p) =>
-              p
-                ? {
-                    ...p,
-                    chits: p.chits.map((c) => (c.id === id ? { ...c, completed: !c.completed } : c)),
-                  }
-                : p,
+              p ? { ...p, chits: p.chits.map((c) => (c.id === id ? { ...c, completed: !c.completed } : c)) } : p,
             )
           }
+          onUpsertLog={handleUpsertLog}
           onShowToast={showToast}
         />
       )}
@@ -292,18 +269,10 @@ export function App() {
       {activeTab === 'vault' && (
         <PapersVaultView
           state={state}
-          onUpdatePastPapers={(pastPapers) =>
-            setState((p) => (p ? { ...p, pastPapers } : p))
-          }
-          onUpdateClassPapers={(classPapers) =>
-            setState((p) => (p ? { ...p, classPapers } : p))
-          }
-          onUpdateBlueprint={(blueprint) =>
-            setState((p) => (p ? { ...p, blueprint } : p))
-          }
-          onUpdateMistakes={(mistakes) =>
-            setState((p) => (p ? { ...p, mistakes } : p))
-          }
+          onUpdatePastPapers={(pastPapers) => setState((p) => (p ? { ...p, pastPapers } : p))}
+          onUpdateClassPapers={(classPapers) => setState((p) => (p ? { ...p, classPapers } : p))}
+          onUpdateBlueprint={(blueprint) => setState((p) => (p ? { ...p, blueprint } : p))}
+          onUpdateMistakes={(mistakes) => setState((p) => (p ? { ...p, mistakes } : p))}
           onShowToast={showToast}
         />
       )}
@@ -311,12 +280,8 @@ export function App() {
       {activeTab === 'coach' && (
         <CoachView
           state={state}
-          onUpdateCoachHistory={(coachHistory) =>
-            setState((p) => (p ? { ...p, coachHistory } : p))
-          }
-          onSaveMistake={(item) =>
-            setState((p) => (p ? { ...p, mistakes: [item, ...p.mistakes] } : p))
-          }
+          onUpdateCoachHistory={(coachHistory) => setState((p) => (p ? { ...p, coachHistory } : p))}
+          onSaveMistake={(item) => setState((p) => (p ? { ...p, mistakes: [item, ...p.mistakes] } : p))}
           onShowToast={showToast}
         />
       )}
@@ -328,16 +293,11 @@ export function App() {
         chits={state.chits}
         onAddChit={(item) => {
           setState((p) => (p ? { ...p, chits: [item, ...p.chits] } : p));
-          showToast('Chit captured!');
+          showToast('Chit saved!');
         }}
         onToggleChit={(id) =>
           setState((p) =>
-            p
-              ? {
-                  ...p,
-                  chits: p.chits.map((c) => (c.id === id ? { ...c, completed: !c.completed } : c)),
-                }
-              : p,
+            p ? { ...p, chits: p.chits.map((c) => (c.id === id ? { ...c, completed: !c.completed } : c)) } : p,
           )
         }
         onDeleteChit={(id) =>
@@ -352,14 +312,7 @@ export function App() {
                     ...p.tomorrowPrep,
                     tasks: [
                       ...p.tomorrowPrep.tasks,
-                      {
-                        id: uid('task'),
-                        text: chit.text,
-                        subject: chit.subject,
-                        heavy: false,
-                        done: false,
-                        sourceChitId: chit.id,
-                      },
+                      { id: uid('task'), text: chit.text, subject: chit.subject, heavy: false, done: false, sourceChitId: chit.id },
                     ],
                   },
                 }
@@ -373,18 +326,16 @@ export function App() {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         settings={state.settings}
-        onUpdateSettings={(patch) =>
-          setState((p) => (p ? { ...p, settings: { ...p.settings, ...patch } } : p))
-        }
+        onUpdateSettings={(patch) => setState((p) => (p ? { ...p, settings: { ...p.settings, ...patch } } : p))}
         onExportJson={() => void handleExportJson()}
         onImportJson={handleImportJson}
         onResetFresh={() => {
           setState(createFreshState(state.settings.geminiApiKey));
-          showToast('Reset to Fresh Start (0%) — Day 1 begins NOW!');
+          showToast('Reset to 0% Fresh Start!');
         }}
         onLoadSample={() => {
           setState(createSampleState(state.settings.geminiApiKey));
-          showToast('Loaded realistic sample data.');
+          showToast('Sample data loaded.');
         }}
         otaStatus={otaStatus}
         onCheckOta={() => {
@@ -392,7 +343,20 @@ export function App() {
           triggerOtaCheck(state.settings.otaRepoUrl);
         }}
         onApplyOta={() => {
-          setOtaStatus((p) => ({ ...p, downloading: true, message: 'Downloading live update...' }));
+          setOtaStatus((p) => ({ ...p, downloading: true }));
+          setOtaPopupOpen(true);
+          triggerOtaApply();
+        }}
+      />
+
+      {/* In-App Live OTA Update Popup Modal */}
+      <OtaUpdateModal
+        open={otaPopupOpen}
+        onClose={() => setOtaPopupOpen(false)}
+        language={state.settings.language}
+        otaStatus={otaStatus}
+        onUpdateNow={() => {
+          setOtaStatus((p) => ({ ...p, downloading: true }));
           triggerOtaApply();
         }}
       />
