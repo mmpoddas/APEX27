@@ -32,6 +32,7 @@ import { Layout } from './components/Layout';
 import { ChitModal } from './components/ChitModal';
 import { SettingsModal } from './components/SettingsModal';
 import { OtaUpdateModal } from './components/OtaUpdateModal';
+import { UserGuideModal } from './components/UserGuideModal';
 import { Toast } from './components/Toast';
 import { DashboardView } from './views/DashboardView';
 import { SyllabusView } from './views/SyllabusView';
@@ -45,6 +46,7 @@ export function App() {
   const tabHistoryRef = useRef<TabId[]>(['dashboard']);
   const [chitOpen, setChitOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [otaPopupOpen, setOtaPopupOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone?: 'info' | 'warn' } | null>(null);
   const [otaStatus, setOtaStatus] = useState<OtaStatus>(() => getAppInfo());
@@ -131,6 +133,10 @@ export function App() {
         if (!otaStatus.downloading) setOtaPopupOpen(false);
         return true;
       }
+      if (guideOpen) {
+        setGuideOpen(false);
+        return true;
+      }
       if (settingsOpen) {
         if (window.__apexSettingsBack && window.__apexSettingsBack()) {
           return true;
@@ -164,7 +170,7 @@ export function App() {
     return () => {
       delete window.__apexHandleBack;
     };
-  }, [otaPopupOpen, otaStatus.downloading, settingsOpen, chitOpen, activeTab]);
+  }, [otaPopupOpen, otaStatus.downloading, guideOpen, settingsOpen, chitOpen, activeTab]);
 
   // Keyboard shortcuts on desktop
   useEffect(() => {
@@ -174,6 +180,7 @@ export function App() {
       if (e.key === 'Escape') {
         setChitOpen(false);
         setSettingsOpen(false);
+        setGuideOpen(false);
         setOtaPopupOpen(false);
         return;
       }
@@ -295,6 +302,7 @@ export function App() {
       }
       onOpenChit={() => setChitOpen(true)}
       onOpenSettings={() => setSettingsOpen(true)}
+      onOpenGuide={() => setGuideOpen(true)}
       dueRecallCount={dueRecallCount}
       otaStatus={otaStatus}
       onOpenOtaPopup={() => setOtaPopupOpen(true)}
@@ -418,6 +426,18 @@ export function App() {
           setOtaPopupOpen(true);
           triggerApkDownloadInstall();
         }}
+        onOpenGuide={() => setGuideOpen(true)}
+      />
+
+      <UserGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        language={state.settings.language}
+        onToggleLanguage={() =>
+          setState((p) =>
+            p ? { ...p, settings: { ...p.settings, language: p.settings.language === 'en' ? 'si' : 'en' } } : p,
+          )
+        }
       />
 
       {/* In-App Live OTA / APK Update Popup Modal */}

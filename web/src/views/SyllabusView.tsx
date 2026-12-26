@@ -65,7 +65,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
             1–2–3 Mastery • Learn → Practice → Recall
           </p>
         </div>
-        <span className="apex-pill bg-[#EFF6FF] text-[#2563EB] border border-blue-100 px-3.5 py-1.5 text-xs">
+        <span className="apex-pill bg-[#EFF6FF] text-[#2563EB] border border-blue-100 px-3.5 py-1.5 text-xs whitespace-nowrap shrink-0">
           {overallPct}% Done
         </span>
       </div>

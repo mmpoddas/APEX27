@@ -1,14 +1,14 @@
 {
-  "otaVersion": "2.0.2",
-  "otaVersionCode": 6,
+  "otaVersion": "2.0.3",
+  "otaVersionCode": 7,
   "minApkVersionCode": 4,
   "latestApkVersionCode": 4,
   "latestApkVersionName": "2.0.2",
   "bundleUrl": "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip",
-  "sha256": "e6c1ad125f2dedbd3b539bd84c80ac3f614e08b5b0f16c6e38d6c460ae92e53f",
-  "sizeBytes": 1227834,
-  "publishedAt": "2026-12-26T03:51:33.144Z",
-  "releaseNotes": "Permanently signed release APK (fixes future package conflict errors), smooth vertical scroll, and native Back history.",
+  "sha256": "4917cdb15c63c17e29aee6644f19ec584a4e477b9c1fb6789c56c9b54d324594",
+  "sizeBytes": 1232486,
+  "publishedAt": "2026-12-26T04:13:48.797Z",
+  "releaseNotes": "Fixed top header overlap, kept badges single-line, and added bilingual User Guide (? button & Settings).",
   "apkDirectUrl": "https://github.com/mmpoddas/APEX27/releases/download/v2.0.2/APEX27-v2.0.2-release.apk",
   "apkDownloadUrl": "https://github.com/mmpoddas/APEX27/releases/latest"
 }

@@ -14,6 +14,7 @@ import {
   Database,
   ShieldCheck,
   HardDrive,
+  HelpCircle,
 } from 'lucide-react';
 import type { AppSettings, OtaStatus } from '../types';
 import { tr } from '../i18n';
@@ -32,6 +33,7 @@ interface SettingsModalProps {
   onCheckOta: () => void;
   onApplyOta: () => void;
   onInstallApk: () => void;
+  onOpenGuide: () => void;
 }
 
 type Section = 'menu' | 'updates' | 'goals' | 'ai' | 'data';
@@ -49,6 +51,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onCheckOta,
   onApplyOta,
   onInstallApk,
+  onOpenGuide,
 }) => {
   const [section, setSection] = useState<Section>('menu');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -113,8 +116,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {section === 'menu' && (
             <div className="divide-y divide-slate-100">
               <MenuRow
-                icon={RefreshCw}
+                icon={HelpCircle}
                 iconColor="text-blue-600 bg-blue-50"
+                title={lang === 'en' ? 'User Guide' : 'භාවිත උපදෙස්'}
+                subtitle={lang === 'en' ? 'How to use every feature in APEX 27' : 'සෑම පහසුකමක්ම පාවිච්චි කරන විදිහ'}
+                onClick={() => {
+                  closeAll();
+                  onOpenGuide();
+                }}
+              />
+              <MenuRow
+                icon={RefreshCw}
+                iconColor="text-sky-600 bg-sky-50"
                 title={tr('otaUpdates', lang)}
                 subtitle={
                   otaStatus.apkUpgradeRequired

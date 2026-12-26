@@ -8,6 +8,7 @@ import {
   Plus,
   Settings,
   Download,
+  HelpCircle,
 } from 'lucide-react';
 import type { Language, OtaStatus, TabId } from '../types';
 import { tr } from '../i18n';
@@ -19,6 +20,7 @@ interface LayoutProps {
   onToggleLanguage: () => void;
   onOpenChit: () => void;
   onOpenSettings: () => void;
+  onOpenGuide: () => void;
   dueRecallCount: number;
   otaStatus: OtaStatus;
   onOpenOtaPopup: () => void;
@@ -44,6 +46,7 @@ export const Layout: React.FC<LayoutProps> = ({
   onToggleLanguage,
   onOpenChit,
   onOpenSettings,
+  onOpenGuide,
   dueRecallCount,
   otaStatus,
   onOpenOtaPopup,
@@ -100,10 +103,15 @@ export const Layout: React.FC<LayoutProps> = ({
             )}
           </button>
 
+          <button onClick={onOpenGuide} className="w-full apex-btn-soft text-xs py-2">
+            <HelpCircle className="w-3.5 h-3.5" />
+            {language === 'en' ? 'User Guide' : 'භාවිත උපදෙස්'}
+          </button>
+
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={onToggleLanguage}
-              className="apex-btn-soft text-xs py-2 px-2"
+              className="apex-btn-outline text-xs py-2 px-2"
             >
               {language === 'en' ? 'EN / සිං' : 'සිං / EN'}
             </button>
@@ -125,25 +133,25 @@ export const Layout: React.FC<LayoutProps> = ({
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
         {/* Clean Mobile Header matching screenshots */}
-        <header className="lg:hidden fixed top-0 inset-x-0 z-20 pt-safe bg-white/95 backdrop-blur-md border-b border-slate-100">
-          <div className="px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center gap-3 min-w-0">
+        <header className="lg:hidden fixed top-0 inset-x-0 z-20 pt-safe bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-[0_1px_10px_rgba(15,23,42,0.03)]">
+          <div className="px-4 py-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
               <img
                 src="./apex-icon.jpg"
                 alt="APEX 27"
-                className="w-10 h-10 rounded-full object-cover ring-2 ring-slate-100 shadow-sm shrink-0"
+                className="w-9 h-9 rounded-full object-cover ring-2 ring-slate-100 shadow-sm shrink-0"
               />
               <div className="min-w-0">
                 <h1 className="text-[15px] font-extrabold tracking-tight text-slate-900 leading-none">
                   APEX 27
                 </h1>
-                <p className="text-[11px] font-medium text-slate-500 mt-1 truncate">
+                <p className="text-[10px] font-medium text-slate-500 mt-1 truncate">
                   {tr('missionTag', language)}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               {(otaStatus.updateAvailable || otaStatus.apkUpgradeRequired) && (
                 <button
                   onClick={onOpenOtaPopup}
@@ -155,9 +163,16 @@ export const Layout: React.FC<LayoutProps> = ({
               )}
               <button
                 onClick={onToggleLanguage}
-                className="px-3 py-1.5 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-blue-100 text-[12px] font-bold text-[#2563EB] transition-colors"
+                className="px-2.5 py-1.5 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-blue-100 text-[11px] font-bold text-[#2563EB] whitespace-nowrap transition-colors"
               >
                 EN / සිං
+              </button>
+              <button
+                onClick={onOpenGuide}
+                aria-label="User Guide"
+                className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-[#2563EB] hover:bg-blue-50 transition-colors"
+              >
+                <HelpCircle className="w-4.5 h-4.5" />
               </button>
               <button
                 onClick={onOpenSettings}
@@ -170,8 +185,8 @@ export const Layout: React.FC<LayoutProps> = ({
           </div>
         </header>
 
-        {/* Active View */}
-        <main className="flex-1 w-full max-w-4xl mx-auto px-4 pt-20 lg:pt-5 pb-28 lg:pb-10">
+        {/* Active View — safe top padding clears fixed header on every phone & notch */}
+        <main className="flex-1 w-full max-w-4xl mx-auto px-4 apex-main-pad pb-28 lg:pb-10">
           <div key={activeTab} className="view-enter">
             {children}
           </div>
