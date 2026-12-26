@@ -83,6 +83,8 @@ export function createFreshState(keepApiKey = ''): AppState {
       missionStartDate: '2026-12-26',
       urgencyOnOpen: true,
       teacherChecklist: [],
+      streakCountsClassHours: true,
+      pinnedNotificationEnabled: true,
     },
     syllabus: createInitialSyllabus(),
     studyLogs: [],

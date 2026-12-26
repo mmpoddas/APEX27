@@ -271,6 +271,26 @@ class ApexBridge(
     }
 
     @JavascriptInterface
+    fun updatePinnedNotification(
+        title: String,
+        body: String,
+        bigText: String,
+        progressCurrent: Int,
+        progressMax: Int,
+        enabled: Boolean
+    ) {
+        PinnedStatusService.updateAndStart(
+            activity,
+            title,
+            body,
+            bigText,
+            progressCurrent,
+            progressMax,
+            enabled
+        )
+    }
+
+    @JavascriptInterface
     fun openExternalUrl(url: String) {
         if (!url.startsWith("https://")) return
         activity.runOnUiThread {

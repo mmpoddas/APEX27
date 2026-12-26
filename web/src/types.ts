@@ -46,11 +46,25 @@ export interface SyllabusUnit {
   notes?: string;
 }
 
+export interface ClassVideoEntry {
+  id: string;
+  subject: Subject;
+  title: string;
+  hours: number;
+}
+
 export interface DailyStudyLog {
   date: string; // YYYY-MM-DD
-  mathsHours: number;
-  physicsHours: number;
-  chemistryHours: number;
+  mathsHours: number; // total Maths (self + class)
+  physicsHours: number; // total Physics (self + class)
+  chemistryHours: number; // total Chemistry (self + class)
+  mathsSelfHours?: number;
+  mathsClassHours?: number;
+  physicsSelfHours?: number;
+  physicsClassHours?: number;
+  chemistrySelfHours?: number;
+  chemistryClassHours?: number;
+  classVideoLogs?: ClassVideoEntry[];
   classHours: number;
   selfHours: number;
   plannedHours: number;
@@ -197,6 +211,8 @@ export interface AppSettings {
   missionStartDate: string; // YYYY-MM-DD (Day 1 of 218-day mission)
   urgencyOnOpen: boolean; // Show FFF -> A3 wake-up check on every app open
   teacherChecklist: string[]; // Checked item IDs from 7-Master Playbook
+  streakCountsClassHours: boolean; // If false, only Self-Study counts toward streak/missed red days
+  pinnedNotificationEnabled: boolean; // Persistent ongoing Android notification
 }
 
 export type DailyPlanSlot = 'morning' | 'day' | 'afternoon' | 'night' | 'late';

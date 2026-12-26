@@ -82,6 +82,14 @@ export function mergeStateWithDefaults(saved: Partial<AppState>): AppState {
       teacherChecklist: Array.isArray(saved.settings?.teacherChecklist)
         ? saved.settings.teacherChecklist
         : [],
+      streakCountsClassHours:
+        typeof saved.settings?.streakCountsClassHours === 'boolean'
+          ? saved.settings.streakCountsClassHours
+          : true,
+      pinnedNotificationEnabled:
+        typeof saved.settings?.pinnedNotificationEnabled === 'boolean'
+          ? saved.settings.pinnedNotificationEnabled
+          : true,
     },
     syllabus: mergedSyllabus,
     pastPapers: mergedPapers,
@@ -354,6 +362,88 @@ export function getLocalMidnightCountdown(now: Date = new Date()): {
     seconds,
     label: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`,
   };
+}
+
+export function getLogBreakdown(log?: {
+  mathsHours: number;
+  physicsHours: number;
+  chemistryHours: number;
+  mathsSelfHours?: number;
+  mathsClassHours?: number;
+  physicsSelfHours?: number;
+  physicsClassHours?: number;
+  chemistrySelfHours?: number;
+  chemistryClassHours?: number;
+  classHours: number;
+  selfHours: number;
+}): {
+  mathsSelf: number;
+  mathsClass: number;
+  physicsSelf: number;
+  physicsClass: number;
+  chemSelf: number;
+  chemClass: number;
+  totalSelf: number;
+  totalClass: number;
+  total: number;
+} {
+  if (!log) {
+    return {
+      mathsSelf: 0, mathsClass: 0,
+      physicsSelf: 0, physicsClass: 0,
+      chemSelf: 0, chemClass: 0,
+      totalSelf: 0, totalClass: 0, total: 0,
+    };
+  }
+  const hasGranular =
+    typeof log.mathsSelfHours === 'number' ||
+    typeof log.mathsClassHours === 'number' ||
+    typeof log.physicsSelfHours === 'number' ||
+    typeof log.physicsClassHours === 'number' ||
+    typeof log.chemistrySelfHours === 'number' ||
+    typeof log.chemistryClassHours === 'number';
+
+  if (hasGranular) {
+    const ms = Math.max(0, Number(log.mathsSelfHours) || 0);
+    const mc = Math.max(0, Number(log.mathsClassHours) || 0);
+    const ps = Math.max(0, Number(log.physicsSelfHours) || 0);
+    const pc = Math.max(0, Number(log.physicsClassHours) || 0);
+    const cs = Math.max(0, Number(log.chemistrySelfHours) || 0);
+    const cc = Math.max(0, Number(log.chemistryClassHours) || 0);
+    const totalSelf = Number((ms + ps + cs).toFixed(1));
+    const totalClass = Number((mc + pc + cc).toFixed(1));
+    return {
+      mathsSelf: ms, mathsClass: mc,
+      physicsSelf: ps, physicsClass: pc,
+      chemSelf: cs, chemClass: cc,
+      totalSelf, totalClass,
+      total: Number((totalSelf + totalClass).toFixed(1)),
+    };
+  }
+
+  // Backward-compatible split for legacy logs without per-subject self/class fields
+  const rawTotal = log.mathsHours + log.physicsHours + log.chemistryHours;
+  const cl = Math.min(rawTotal, Math.max(0, log.classHours || 0));
+  const selfRatio = rawTotal > 0 ? Math.max(0, (rawTotal - cl) / rawTotal) : 1;
+  const ms = Number((log.mathsHours * selfRatio).toFixed(1));
+  const ps = Number((log.physicsHours * selfRatio).toFixed(1));
+  const cs = Number((log.chemistryHours * selfRatio).toFixed(1));
+  return {
+    mathsSelf: ms, mathsClass: Number((log.mathsHours - ms).toFixed(1)),
+    physicsSelf: ps, physicsClass: Number((log.physicsHours - ps).toFixed(1)),
+    chemSelf: cs, chemClass: Number((log.chemistryHours - cs).toFixed(1)),
+    totalSelf: Number(Math.max(0, rawTotal - cl).toFixed(1)),
+    totalClass: Number(cl.toFixed(1)),
+    total: Number(rawTotal.toFixed(1)),
+  };
+}
+
+export function getEffectiveHours(
+  log: Parameters<typeof getLogBreakdown>[0],
+  includeClass: boolean,
+): number {
+  const b = getLogBreakdown(log);
+  return includeClass ? b.total : b.totalSelf;
 }
 
 export function uid(prefix = 'id'): string {

@@ -9,7 +9,11 @@ import type {
 } from './types';
 import {
   addDaysISO,
+  daysBetweenLocal,
+  daysUntil,
   getAllMistakeImages,
+  getEffectiveHours,
+  getLogBreakdown,
   loadAppState,
   mergeStateWithDefaults,
   restoreMistakeImages,
@@ -24,6 +28,7 @@ import {
   hapticTick,
   requestImportJson,
   setDailyReminder,
+  syncPinnedNotification,
   triggerApkDownloadInstall,
   triggerOtaApply,
   triggerOtaCheck,
@@ -108,6 +113,59 @@ export function App() {
     if (!state) return;
     setDailyReminder(state.settings.reminderTime, state.settings.reminderEnabled);
   }, [state?.settings.reminderTime, state?.settings.reminderEnabled]);
+
+  // Sync pinned non-dismissible Android notification with live Today's Hours + Days Left
+  useEffect(() => {
+    if (!state) return;
+    const today = todayISO();
+    const start = state.settings.missionStartDate || '2026-12-26';
+    const dayNum = Math.max(1, Math.min(218, daysBetweenLocal(start, today) + 1));
+    const daysLeft = daysUntil('2027-08-01');
+    const sylLeft = daysUntil('2027-06-30');
+    const includeClass = state.settings.streakCountsClassHours !== false;
+    const logMap = new Map(state.studyLogs.map((l) => [l.date, l]));
+    const todayBr = getLogBreakdown(logMap.get(today));
+    let missed = 0;
+    for (let i = 0; i < 218; i++) {
+      const dt = addDaysISO(start, i);
+      if (dt >= today) break;
+      if (getEffectiveHours(logMap.get(dt), includeClass) < state.settings.recoveryThresholdHours) {
+        missed++;
+      }
+    }
+    const lang = state.settings.language;
+    const target = state.settings.dailyTargetHours || 12;
+    const eff = includeClass ? todayBr.total : todayBr.totalSelf;
+    const title =
+      lang === 'si'
+        ? `APEX 27 • දින ${dayNum}/218 • තව දින ${daysLeft}`
+        : `APEX 27 • Day ${dayNum}/218 • ${daysLeft}d left`;
+    const body =
+      lang === 'si'
+        ? `අද: තනියම ${todayBr.totalSelf}h • පන්ති ${todayBr.totalClass}h (මුළු ${todayBr.total}h/${target}h)`
+        : `Today: Self ${todayBr.totalSelf}h • Class ${todayBr.totalClass}h (${todayBr.total}h/${target}h)`;
+    const bigText =
+      lang === 'si'
+        ? `${body}\nM: ${todayBr.mathsSelf}+${todayBr.mathsClass}h • P: ${todayBr.physicsSelf}+${todayBr.physicsClass}h • C: ${todayBr.chemSelf}+${todayBr.chemClass}h\nජූනි 30: දින ${sylLeft} • මග හැරුණු (රතු): ${missed} • 2026 FFF → 2027 A3!`
+        : `${body}\nM: ${todayBr.mathsSelf}+${todayBr.mathsClass}h • P: ${todayBr.physicsSelf}+${todayBr.physicsClass}h • C: ${todayBr.chemSelf}+${todayBr.chemClass}h\nJun 30: ${sylLeft}d • Red Missed: ${missed} • 2026 FFF → 2027 A3!`;
+
+    syncPinnedNotification({
+      title,
+      body,
+      bigText,
+      progressCurrent: Math.round(eff * 10),
+      progressMax: Math.round(target * 10),
+      enabled: state.settings.pinnedNotificationEnabled !== false,
+    });
+  }, [
+    state?.studyLogs,
+    state?.settings.language,
+    state?.settings.dailyTargetHours,
+    state?.settings.recoveryThresholdHours,
+    state?.settings.missionStartDate,
+    state?.settings.streakCountsClassHours,
+    state?.settings.pinnedNotificationEnabled,
+  ]);
 
   // Register Android native callbacks — auto-pops in-app Update Modal when update arrives!
   useEffect(() => {

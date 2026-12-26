@@ -22,6 +22,7 @@ interface NativeApexBridge {
   exportJsonFile(json: string, filename: string): void;
   requestImportJsonFile(): void;
   openExternalUrl(url: string): void;
+  updatePinnedNotification?(title: string, body: string, bigText: string, progressCurrent: number, progressMax: number, enabled: boolean): void;
 }
 
 declare global {
@@ -50,13 +51,35 @@ export function getAppInfo(): OtaStatus {
   }
   return {
     isAndroid: false,
-    apkVersionName: '2.0.2',
-    apkVersionCode: 4,
-    otaVersion: '3.0.0',
-    otaVersionCode: 10,
+    apkVersionName: '3.1.0',
+    apkVersionCode: 5,
+    otaVersion: '3.1.0',
+    otaVersionCode: 11,
     updateAvailable: false,
     apkUpgradeRequired: false,
   };
+}
+
+export function syncPinnedNotification(payload: {
+  title: string;
+  body: string;
+  bigText: string;
+  progressCurrent: number;
+  progressMax: number;
+  enabled: boolean;
+}): void {
+  try {
+    window.ApexNative?.updatePinnedNotification?.(
+      payload.title,
+      payload.body,
+      payload.bigText,
+      Math.max(0, Math.round(payload.progressCurrent)),
+      Math.max(1, Math.round(payload.progressMax)),
+      payload.enabled,
+    );
+  } catch {
+    // old APK without pinned service
+  }
 }
 
 export function triggerOtaCheck(): void {

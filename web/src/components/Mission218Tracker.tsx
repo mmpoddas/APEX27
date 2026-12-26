@@ -14,8 +14,9 @@ import type { DailyStudyLog, Language } from '../types';
 import {
   addDaysISO,
   daysBetweenLocal,
+  getEffectiveHours,
   getLocalMidnightCountdown,
-  todayISO,
+  getLogBreakdown,
 } from '../db';
 
 export const TOTAL_MISSION_DAYS = 218;
@@ -27,6 +28,7 @@ interface Mission218TrackerProps {
   studyLogs: DailyStudyLog[];
   recoveryThresholdHours: number;
   dailyTargetHours: number;
+  includeClassHours?: boolean;
   onUpsertLog: (log: DailyStudyLog) => void;
   onShowToast: (msg: string, tone?: 'info' | 'warn') => void;
 }
@@ -35,6 +37,8 @@ interface DayCell {
   num: number; // 1..218
   date: string; // YYYY-MM-DD
   hours: number;
+  selfHours: number;
+  classHours: number;
   state: 'hit' | 'target' | 'missed' | 'today' | 'future';
   todayHours?: number;
   milestone?: string;
@@ -53,15 +57,19 @@ export const Mission218Tracker: React.FC<Mission218TrackerProps> = ({
   studyLogs,
   recoveryThresholdHours,
   dailyTargetHours,
+  includeClassHours = true,
   onUpsertLog,
   onShowToast,
 }) => {
   const [showFullMap, setShowFullMap] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState<DayCell | null>(null);
-  const [editMaths, setEditMaths] = useState('0');
-  const [editPhysics, setEditPhysics] = useState('0');
-  const [editChem, setEditChem] = useState('0');
+  const [editMathsSelf, setEditMathsSelf] = useState('0');
+  const [editPhysicsSelf, setEditPhysicsSelf] = useState('0');
+  const [editChemSelf, setEditChemSelf] = useState('0');
+  const [editMathsCls, setEditMathsCls] = useState('0');
+  const [editPhysicsCls, setEditPhysicsCls] = useState('0');
+  const [editChemCls, setEditChemCls] = useState('0');
 
   // Local 24h midnight rollover clock — updates every second and refreshes immediately on resume
   useEffect(() => {
@@ -93,17 +101,18 @@ export const Mission218Tracker: React.FC<Mission218TrackerProps> = ({
       const num = i + 1;
       const date = addDaysISO(missionStartDate, i);
       const l = logMap.get(date);
-      const hrs = l ? Number((l.mathsHours + l.physicsHours + l.chemistryHours).toFixed(1)) : 0;
+      const br = getLogBreakdown(l);
+      const eff = getEffectiveHours(l, includeClassHours);
 
       let state: DayCell['state'];
       if (date === localToday) {
         state = 'today';
-        if (hrs >= recoveryThresholdHours) hits++;
+        if (eff >= recoveryThresholdHours) hits++;
       } else if (date < localToday) {
-        if (hrs >= dailyTargetHours) {
+        if (eff >= dailyTargetHours) {
           state = 'target';
           hits++;
-        } else if (hrs >= recoveryThresholdHours) {
+        } else if (eff >= recoveryThresholdHours) {
           state = 'hit';
           hits++;
         } else {
@@ -124,11 +133,20 @@ export const Mission218Tracker: React.FC<Mission218TrackerProps> = ({
               ? 'Exam Eve'
               : undefined;
 
-      list.push({ num, date, hours: hrs, state, todayHours: date === localToday ? hrs : undefined, milestone });
+      list.push({
+        num,
+        date,
+        hours: eff,
+        selfHours: br.totalSelf,
+        classHours: br.totalClass,
+        state,
+        todayHours: date === localToday ? eff : undefined,
+        milestone,
+      });
     }
 
     return { days: list, currentDayNum: clampedToday, hitCount: hits, missedCount: missed, futureCount: future };
-  }, [studyLogs, missionStartDate, localToday, recoveryThresholdHours, dailyTargetHours, language]);
+  }, [studyLogs, missionStartDate, localToday, recoveryThresholdHours, dailyTargetHours, includeClassHours, language]);
 
   // Compact window centered around today (28 days: 4 neat rows of 7!)
   const windowDays = useMemo(() => {
@@ -141,28 +159,43 @@ export const Mission218Tracker: React.FC<Mission218TrackerProps> = ({
   const todayHit = (todayCell?.hours ?? 0) >= recoveryThresholdHours;
 
   const openDayEditor = (cell: DayCell) => {
-    const existing = studyLogs.find((l) => l.date === cell.date);
-    setEditMaths(String(existing?.mathsHours ?? 0));
-    setEditPhysics(String(existing?.physicsHours ?? 0));
-    setEditChem(String(existing?.chemistryHours ?? 0));
+    const br = getLogBreakdown(studyLogs.find((l) => l.date === cell.date));
+    setEditMathsSelf(String(br.mathsSelf));
+    setEditPhysicsSelf(String(br.physicsSelf));
+    setEditChemSelf(String(br.chemSelf));
+    setEditMathsCls(String(br.mathsClass));
+    setEditPhysicsCls(String(br.physicsClass));
+    setEditChemCls(String(br.chemClass));
     setSelectedDay(cell);
   };
 
   const handleSaveDayEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDay) return;
-    const m = Math.max(0, Number(editMaths) || 0);
-    const p = Math.max(0, Number(editPhysics) || 0);
-    const c = Math.max(0, Number(editChem) || 0);
-    const total = m + p + c;
+    const ms = Math.max(0, Number(editMathsSelf) || 0);
+    const ps = Math.max(0, Number(editPhysicsSelf) || 0);
+    const cs = Math.max(0, Number(editChemSelf) || 0);
+    const mc = Math.max(0, Number(editMathsCls) || 0);
+    const pc = Math.max(0, Number(editPhysicsCls) || 0);
+    const cc = Math.max(0, Number(editChemCls) || 0);
+    const selfSum = Number((ms + ps + cs).toFixed(1));
+    const classSum = Number((mc + pc + cc).toFixed(1));
+    const eff = includeClassHours ? selfSum + classSum : selfSum;
     const existing = studyLogs.find((l) => l.date === selectedDay.date);
     onUpsertLog({
       date: selectedDay.date,
-      mathsHours: m,
-      physicsHours: p,
-      chemistryHours: c,
-      classHours: existing?.classHours ?? 0,
-      selfHours: Number(Math.max(0, total - (existing?.classHours ?? 0)).toFixed(1)),
+      mathsSelfHours: ms,
+      mathsClassHours: mc,
+      physicsSelfHours: ps,
+      physicsClassHours: pc,
+      chemistrySelfHours: cs,
+      chemistryClassHours: cc,
+      mathsHours: Number((ms + mc).toFixed(1)),
+      physicsHours: Number((ps + pc).toFixed(1)),
+      chemistryHours: Number((cs + cc).toFixed(1)),
+      selfHours: selfSum,
+      classHours: classSum,
+      classVideoLogs: existing?.classVideoLogs ?? [],
       plannedHours: dailyTargetHours,
       wastedHours: existing?.wastedHours ?? 0,
       mood: existing?.mood ?? 7,
@@ -170,9 +203,9 @@ export const Mission218Tracker: React.FC<Mission218TrackerProps> = ({
     });
     onShowToast(
       language === 'en'
-        ? `Day ${selectedDay.num} (${selectedDay.date}): ${total.toFixed(1)}h saved!`
-        : `දිනය ${selectedDay.num} (${selectedDay.date}): පැය ${total.toFixed(1)}ක් සටහන් කළා!`,
-      total < recoveryThresholdHours && selectedDay.date < localToday ? 'warn' : 'info',
+        ? `Day ${selectedDay.num}: Self ${selfSum}h • Class ${classSum}h`
+        : `දිනය ${selectedDay.num}: තනියම ${selfSum}h • පන්ති ${classSum}h`,
+      eff < recoveryThresholdHours && selectedDay.date < localToday ? 'warn' : 'info',
     );
     setSelectedDay(null);
   };
@@ -393,43 +426,41 @@ export const Mission218Tracker: React.FC<Mission218TrackerProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-2.5 text-xs">
-              <label className="space-y-1">
-                <span className="font-bold text-amber-700">Maths (h)</span>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  max="16"
-                  value={editMaths}
-                  onChange={(e) => setEditMaths(e.target.value)}
-                  className="apex-input w-full"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold text-blue-700">Physics (h)</span>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  max="16"
-                  value={editPhysics}
-                  onChange={(e) => setEditPhysics(e.target.value)}
-                  className="apex-input w-full"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold text-emerald-700">Chem (h)</span>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  max="16"
-                  value={editChem}
-                  onChange={(e) => setEditChem(e.target.value)}
-                  className="apex-input w-full"
-                />
-              </label>
+            <div className="space-y-2.5 text-xs">
+              <p className="font-extrabold text-emerald-700">
+                {language === 'en' ? 'Self-Study Hours' : 'තනියම පාඩම් (Self)'}
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <label className="space-y-1">
+                  <span className="font-bold text-amber-700">Maths</span>
+                  <input type="number" step="0.25" min="0" max="16" value={editMathsSelf} onChange={(e) => setEditMathsSelf(e.target.value)} className="apex-input w-full px-2.5 py-2" />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold text-blue-700">Physics</span>
+                  <input type="number" step="0.25" min="0" max="16" value={editPhysicsSelf} onChange={(e) => setEditPhysicsSelf(e.target.value)} className="apex-input w-full px-2.5 py-2" />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold text-emerald-700">Chem</span>
+                  <input type="number" step="0.25" min="0" max="16" value={editChemSelf} onChange={(e) => setEditChemSelf(e.target.value)} className="apex-input w-full px-2.5 py-2" />
+                </label>
+              </div>
+              <p className="font-extrabold text-indigo-700 pt-1">
+                {language === 'en' ? 'Class / Video Hours' : 'පන්ති / වීඩියෝ (Class)'}
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <label className="space-y-1">
+                  <span className="font-bold text-amber-700">Maths</span>
+                  <input type="number" step="0.25" min="0" max="16" value={editMathsCls} onChange={(e) => setEditMathsCls(e.target.value)} className="apex-input w-full px-2.5 py-2" />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold text-blue-700">Physics</span>
+                  <input type="number" step="0.25" min="0" max="16" value={editPhysicsCls} onChange={(e) => setEditPhysicsCls(e.target.value)} className="apex-input w-full px-2.5 py-2" />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold text-emerald-700">Chem</span>
+                  <input type="number" step="0.25" min="0" max="16" value={editChemCls} onChange={(e) => setEditChemCls(e.target.value)} className="apex-input w-full px-2.5 py-2" />
+                </label>
+              </div>
             </div>
 
             <div className="flex gap-2">

@@ -10,6 +10,7 @@ import type { DailyStudyLog, Language } from '../types';
 import {
   addDaysISO,
   daysBetweenLocal,
+  getEffectiveHours,
   getExactLocalCountdown,
   getLocalMidnightCountdown,
 } from '../db';
@@ -26,6 +27,7 @@ interface UrgencyWakeupModalProps {
   studyLogs: DailyStudyLog[];
   recoveryThresholdHours: number;
   dailyTargetHours: number;
+  includeClassHours?: boolean;
 }
 
 export const UrgencyWakeupModal: React.FC<UrgencyWakeupModalProps> = ({
@@ -38,6 +40,7 @@ export const UrgencyWakeupModal: React.FC<UrgencyWakeupModalProps> = ({
   studyLogs,
   recoveryThresholdHours,
   dailyTargetHours,
+  includeClassHours = true,
 }) => {
   const [now, setNow] = useState(() => new Date());
   const [lockSeconds, setLockSeconds] = useState(3);
@@ -76,19 +79,16 @@ export const UrgencyWakeupModal: React.FC<UrgencyWakeupModalProps> = ({
     for (let i = 0; i < TOTAL_MISSION_DAYS; i++) {
       const dt = addDaysISO(missionStartDate, i);
       if (dt >= localToday) break;
-      const l = logMap.get(dt);
-      const hrs = l ? l.mathsHours + l.physicsHours + l.chemistryHours : 0;
+      const hrs = getEffectiveHours(logMap.get(dt), includeClassHours);
       if (hrs < recoveryThresholdHours) missed++;
     }
     const todayLog = logMap.get(localToday);
-    const todayHrs = todayLog
-      ? Number((todayLog.mathsHours + todayLog.physicsHours + todayLog.chemistryHours).toFixed(1))
-      : 0;
+    const todayHrs = getEffectiveHours(todayLog, includeClassHours);
     const examCd = getExactLocalCountdown('2027-08-01', now);
     const sylCd = getExactLocalCountdown('2027-06-30', now);
     const midCd = getLocalMidnightCountdown(now);
     return { dayNum, missed, todayHrs, examCd, sylCd, midCd };
-  }, [now, missionStartDate, studyLogs, recoveryThresholdHours]);
+  }, [now, missionStartDate, studyLogs, recoveryThresholdHours, includeClassHours]);
 
   if (!open) return null;
 

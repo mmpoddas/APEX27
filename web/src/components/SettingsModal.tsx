@@ -293,6 +293,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="apex-input w-full"
                 />
               </label>
+              <label className="flex items-center gap-3 p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.pinnedNotificationEnabled !== false}
+                  onChange={(e) => onUpdateSettings({ pinnedNotificationEnabled: e.target.checked })}
+                  className="w-4 h-4 accent-indigo-600"
+                />
+                <span className="text-xs font-semibold text-indigo-950">
+                  {lang === 'en'
+                    ? 'Pin permanent status bar notification (Today’s Hours & Days Left)'
+                    : 'උඩ පින් වුණ නොටිෆිකේෂන් එක තියන්න (අද පැය & ඉතිරි දින)'}
+                </span>
+              </label>
+              <label className="flex items-center gap-3 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.streakCountsClassHours !== false}
+                  onChange={(e) => onUpdateSettings({ streakCountsClassHours: e.target.checked })}
+                  className="w-4 h-4 accent-emerald-600"
+                />
+                <span className="text-xs font-semibold text-emerald-950">
+                  {lang === 'en'
+                    ? 'Count Class / Video hours toward daily streak & goal'
+                    : 'ක්ලාස් / වීඩියෝ පැයත් දෛනික ඉලක්කයට ගණන් ගන්න'}
+                </span>
+              </label>
               <label className="flex items-center gap-3 p-3.5 rounded-2xl bg-red-50/70 border border-red-200 cursor-pointer">
                 <input
                   type="checkbox"
