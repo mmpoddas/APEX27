@@ -96,8 +96,8 @@ export const UrgencyWakeupModal: React.FC<UrgencyWakeupModalProps> = ({
   const pad2 = (n: number) => String(n).padStart(2, '0');
 
   return (
-    <div className="backdrop-enter fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-md">
-      <div className="modal-pop w-full max-w-md bg-white rounded-3xl border-2 border-red-300 shadow-[0_24px_60px_rgba(220,38,38,0.28)] overflow-hidden">
+    <div className="backdrop-enter fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-md">
+      <div className="modal-pop w-full max-w-md max-h-[90dvh] overflow-y-auto bg-white rounded-3xl border-2 border-red-300 shadow-[0_24px_60px_rgba(220,38,38,0.28)]">
         {/* Top Crimson Reality Bar */}
         <div className="bg-gradient-to-r from-[#DC2626] to-[#B91C1C] px-5 py-4 text-white">
           <div className="flex items-center justify-between gap-2">

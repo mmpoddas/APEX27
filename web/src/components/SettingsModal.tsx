@@ -86,9 +86,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="backdrop-enter fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-sm">
-      <div className="modal-pop sheet-enter w-full sm:max-w-md max-h-[90vh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+    <div
+      className="backdrop-enter fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/45 backdrop-blur-sm"
+      onClick={closeAll}
+    >
+      <div
+        className="sheet-enter w-full sm:max-w-md max-h-[90dvh] flex flex-col bg-white rounded-t-[28px] sm:rounded-3xl border-t sm:border border-slate-200 shadow-2xl overflow-hidden pb-safe"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sheet-handle sm:hidden" />
+        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
             {section !== 'menu' && (
               <button

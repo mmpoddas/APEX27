@@ -1,14 +1,14 @@
 {
-  "otaVersion": "1.2.0",
-  "otaVersionCode": 14,
+  "otaVersion": "1.2.1",
+  "otaVersionCode": 15,
   "minApkVersionCode": 5,
   "latestApkVersionCode": 6,
   "latestApkVersionName": "3.2.1",
   "bundleUrl": "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip",
-  "sha256": "f23a7821dcd2b7ce0a7e3b3408dc358ee2c5f5d2585d1cab87c9afe07c76f56e",
-  "sizeBytes": 1313619,
-  "publishedAt": "2026-12-26T16:49:10.000Z",
-  "releaseNotes": "App v3.2.1: Crisp monochrome APEX 27 vector status bar & notification panel icon (Royal Blue accent) + includes all UI v1.2.0 smooth animations & Lottie loader!",
+  "sha256": "c88909a72a10dea2432d9d133eaad16d10e781715a6a714b330b4365714fc901",
+  "sizeBytes": 1314004,
+  "publishedAt": "2026-12-26T17:08:31.601Z",
+  "releaseNotes": "UI v1.2.1: Fixed modal/popup framing & converted all popups into true edge-to-edge native Android Material 3 bottom sheets with drag handle, tap-outside dismiss, and safe-area padding!",
   "apkDirectUrl": "https://github.com/mmpoddas/APEX27/releases/download/v3.2.1/APEX27-v3.2.1-release.apk",
   "apkDownloadUrl": "https://github.com/mmpoddas/APEX27/releases/latest"
 }

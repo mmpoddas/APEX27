@@ -191,15 +191,13 @@ input[type='range'].apex-slider::-webkit-slider-thumb {
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 .view-enter {
-  animation: fadeSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .view-enter-forward {
-  animation: slideInRight 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: slideInRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .view-enter-back {
-  animation: slideInLeft 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: slideInLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* Modal backdrop & dialog spring animations */
@@ -208,26 +206,38 @@ input[type='range'].apex-slider::-webkit-slider-thumb {
   to { opacity: 1; }
 }
 .backdrop-enter {
-  animation: backdropFade 0.2s ease-out both;
+  animation: backdropFade 0.2s ease-out backwards;
 }
 @keyframes modalPop {
-  0% { opacity: 0; transform: scale(0.92) translate3d(0, 14px, 0); }
-  65% { opacity: 1; transform: scale(1.012) translate3d(0, -1px, 0); }
+  0% { opacity: 0; transform: scale(0.93) translate3d(0, 12px, 0); }
+  65% { opacity: 1; transform: scale(1.01) translate3d(0, -1px, 0); }
   100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
 }
 .modal-pop {
-  animation: modalPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalPop 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-/* Mobile bottom-sheet spring slide-up */
+/* True native Android Material 3 bottom-sheet slide-up (mobile) */
 @keyframes sheetSlideUp {
-  from { opacity: 0.4; transform: translate3d(0, 40px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+.sheet-enter {
+  animation: modalPop 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 @media (max-width: 639px) {
   .sheet-enter {
-    animation: sheetSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: sheetSlideUp 0.3s cubic-bezier(0.32, 0.72, 0, 1) backwards;
   }
+}
+
+.sheet-handle {
+  width: 2.5rem;
+  height: 0.25rem;
+  border-radius: 9999px;
+  background-color: #CBD5E1;
+  margin: 0.6rem auto 0.1rem;
+  flex-shrink: 0;
 }
 
 /* Attractive Lottie halo glow & animated UI Update shimmer progress bar */

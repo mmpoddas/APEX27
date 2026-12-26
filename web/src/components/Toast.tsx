@@ -8,9 +8,9 @@ interface ToastProps {
 export const Toast: React.FC<ToastProps> = ({ toast }) => {
   if (!toast) return null;
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-sm modal-pop pointer-events-none">
+    <div className="fixed top-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.5rem))] inset-x-0 z-[110] flex justify-center px-4 pointer-events-none">
       <div
-        className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl border text-xs font-semibold shadow-xl ${
+        className={`modal-pop w-full max-w-sm flex items-center gap-2.5 px-4 py-3 rounded-2xl border text-xs font-semibold shadow-xl ${
           toast.tone === 'warn'
             ? 'bg-red-50 border-red-200 text-red-800'
             : 'bg-slate-900 border-slate-800 text-white'

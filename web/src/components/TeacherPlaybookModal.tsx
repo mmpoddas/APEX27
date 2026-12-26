@@ -104,10 +104,17 @@ export const TeacherPlaybookModal: React.FC<TeacherPlaybookModalProps> = ({
   };
 
   return (
-    <div className="backdrop-enter fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/45 backdrop-blur-sm">
-      <div className="modal-pop sheet-enter w-full sm:max-w-lg max-h-[92vh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
+    <div
+      className="backdrop-enter fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/45 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="sheet-enter w-full sm:max-w-lg max-h-[92dvh] flex flex-col bg-white rounded-t-[28px] sm:rounded-3xl border-t sm:border border-slate-200 shadow-2xl overflow-hidden pb-safe"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sheet-handle sm:hidden" />
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+        <div className="px-5 py-3.5 border-b border-slate-100 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">

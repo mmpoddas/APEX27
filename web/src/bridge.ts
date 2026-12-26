@@ -51,10 +51,10 @@ export function getAppInfo(): OtaStatus {
   }
   return {
     isAndroid: false,
-    apkVersionName: '3.1.0',
-    apkVersionCode: 5,
-    otaVersion: '1.2.0',
-    otaVersionCode: 14,
+    apkVersionName: '3.2.1',
+    apkVersionCode: 6,
+    otaVersion: '1.2.1',
+    otaVersionCode: 15,
     updateAvailable: false,
     apkUpgradeRequired: false,
   };

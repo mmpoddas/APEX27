@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CalendarDays,
   Clock,
@@ -387,13 +388,18 @@ export const Mission218Tracker: React.FC<Mission218TrackerProps> = ({
         <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-[#F1F5F9]" /> {language === 'en' ? 'Next' : 'ඉදිරියට'}</span>
       </div>
 
-      {/* Tap-to-Edit Day Modal */}
-      {selectedDay && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-sm">
+      {/* Tap-to-Edit Day Modal (portaled to body for true full-screen native bottom sheet) */}
+      {selectedDay && createPortal(
+        <div
+          className="backdrop-enter fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/45 backdrop-blur-sm"
+          onClick={() => setSelectedDay(null)}
+        >
           <form
             onSubmit={handleSaveDayEdit}
-            className="modal-pop w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            className="sheet-enter w-full sm:max-w-sm max-h-[90dvh] overflow-y-auto bg-white rounded-t-[28px] sm:rounded-3xl border-t sm:border border-slate-200 shadow-2xl px-5 pt-2 sm:pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] space-y-4"
           >
+            <div className="sheet-handle sm:hidden" />
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">
@@ -477,7 +483,8 @@ export const Mission218Tracker: React.FC<Mission218TrackerProps> = ({
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body,
       )}
     </section>
   );

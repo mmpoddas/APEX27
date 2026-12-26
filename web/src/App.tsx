@@ -382,6 +382,7 @@ export function App() {
   const dueRecallCount = state.chits.filter((c) => !c.completed && c.dueDate <= todayISO()).length;
 
   return (
+    <>
     <Layout
       activeTab={activeTab}
       navDir={navDir}
@@ -457,6 +458,7 @@ export function App() {
           onShowToast={showToast}
         />
       )}
+    </Layout>
 
       <ChitModal
         open={chitOpen}
@@ -621,7 +623,7 @@ export function App() {
       />
 
       <Toast toast={toast} />
-    </Layout>
+    </>
   );
 }
 

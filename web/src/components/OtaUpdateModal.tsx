@@ -63,8 +63,16 @@ export const OtaUpdateModal: React.FC<OtaUpdateModalProps> = ({
       : DOWNLOAD_PHRASES_SI[phraseIdx];
 
   return (
-    <div className="backdrop-enter fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md">
-      <div className="modal-pop w-full max-w-sm bg-white rounded-[28px] border border-slate-200/80 shadow-[0_24px_70px_rgba(15,23,42,0.26)] overflow-hidden">
+    <div
+      className="backdrop-enter fixed inset-0 z-[95] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-md"
+      onClick={() => {
+        if (!downloading) onClose();
+      }}
+    >
+      <div
+        className="modal-pop w-full max-w-sm max-h-[90dvh] overflow-y-auto bg-white rounded-[28px] border border-slate-200/80 shadow-[0_24px_70px_rgba(15,23,42,0.26)]"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Soft gradient top accent bar */}
         <div
           className={`h-1.5 w-full ${

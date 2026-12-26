@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   RotateCcw,
   Lock,
@@ -176,9 +177,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Full-screen Focus Lock */}
-      {lockScreen && (
-        <div className="fixed inset-0 z-[80] bg-slate-950 text-white flex flex-col items-center justify-center p-6 text-center space-y-6">
+      {/* Full-screen Focus Lock (portaled to body so it covers header & nav) */}
+      {lockScreen && createPortal(
+        <div className="backdrop-enter fixed inset-0 z-[85] bg-slate-950 text-white flex flex-col items-center justify-center p-6 text-center space-y-6">
           <div className="flex items-center gap-2 text-blue-400 text-xs font-bold uppercase tracking-widest">
             <Lock className="w-4 h-4" /> {preset.sub}
           </div>
@@ -192,7 +193,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
               Exit
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Header matching Screenshot 1 */}

@@ -197,9 +197,16 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   if (!open) return null;
 
   return (
-    <div className="backdrop-enter fixed inset-0 z-[85] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/45 backdrop-blur-sm">
-      <div className="modal-pop sheet-enter w-full sm:max-w-lg max-h-[88vh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+    <div
+      className="backdrop-enter fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/45 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="sheet-enter w-full sm:max-w-lg max-h-[90dvh] flex flex-col bg-white rounded-t-[28px] sm:rounded-3xl border-t sm:border border-slate-200 shadow-2xl overflow-hidden pb-safe"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sheet-handle sm:hidden" />
+        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
           <div>
             <h2 className="text-lg font-extrabold text-slate-900">
               {language === 'en' ? 'How to Use APEX 27' : 'APEX 27 භාවිත උපදෙස්'}
