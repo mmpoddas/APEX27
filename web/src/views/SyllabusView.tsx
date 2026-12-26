@@ -209,105 +209,248 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                 ))}
               </div>
 
-              {/* Learn / Practice / Recall Checkboxes */}
-              <div className="flex items-center justify-between gap-2 pt-0.5">
-                {([
-                  ['stageLearn', 'Learn'],
-                  ['stagePractice', 'Practice'],
-                  ['stageRecall', 'Recall'],
-                ] as const).map(([key, label]) => (
-                  <label
-                    key={key}
-                    className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={unit[key]}
-                      onChange={(e) =>
-                        onUpdateUnit(unit.id, { [key]: e.target.checked }, key === 'stageLearn' && e.target.checked)
-                      }
-                      className="w-4 h-4 rounded accent-[#2563EB]"
-                    />
-                    {label}
-                  </label>
-                ))}
-                <button
-                  onClick={() => setExpandedId(isOpen ? null : unit.id)}
-                  className="text-[11px] font-bold text-[#2563EB] flex items-center gap-0.5"
-                >
-                  {isOpen ? 'Less' : 'More'}
-                  {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                </button>
-              </div>
+              {/* Learn / Practice / Recall Checkboxes (Two-way synced with subtopics!) */}
+              {(() => {
+                const isMaths = unit.subject === 'maths';
+                const stageLabels = isMaths
+                  ? [
+                      ['stageLearn', 'learn', language === 'en' ? 'Learn' : 'න්‍යාය'],
+                      ['stagePractice', 'practice', language === 'en' ? 'Solve' : 'ගණන්'],
+                      ['stageRecall', 'recall', language === 'en' ? 'Recall' : 'සාධන'],
+                    ] as const
+                  : [
+                      ['stageLearn', 'learn', language === 'en' ? 'Learn' : 'ඉගෙනීම'],
+                      ['stagePractice', 'practice', language === 'en' ? 'Practice' : 'පුහුණුව'],
+                      ['stageRecall', 'recall', language === 'en' ? 'Recall' : 'මතකය'],
+                    ] as const;
 
-              {verified && (
-                <div className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                  <ShieldCheck className="w-3.5 h-3.5" /> {tr('verifiedMastered', language)}
-                </div>
-              )}
+                const subDoneCount = unit.subtopics.filter((s) => {
+                  const l = s.learn ?? s.done;
+                  const p = s.practice ?? s.done;
+                  const r = s.recall ?? s.done;
+                  return l && p && r;
+                }).length;
 
-              {/* Expanded Details (10-Q Validator, Subtopics, Week) */}
-              {isOpen && (
-                <div className="pt-3 mt-1 border-t border-slate-100 space-y-3">
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    <label className="space-y-1">
-                      <span className="text-[10px] font-semibold text-slate-500">10-Q Full</span>
-                      <input
-                        type="number" min={0} max={10} value={unit.validatorFull}
-                        onChange={(e) => onUpdateUnit(unit.id, { validatorFull: Math.min(10, Math.max(0, Number(e.target.value) || 0)) })}
-                        className="apex-input w-full py-1.5 text-xs"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="text-[10px] font-semibold text-slate-500">10-Q Part</span>
-                      <input
-                        type="number" min={0} max={10} value={unit.validatorPartial}
-                        onChange={(e) => onUpdateUnit(unit.id, { validatorPartial: Math.min(10, Math.max(0, Number(e.target.value) || 0)) })}
-                        className="apex-input w-full py-1.5 text-xs"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="text-[10px] font-semibold text-slate-500">Week (1–27)</span>
-                      <select
-                        value={unit.assignedWeek ?? ''}
-                        onChange={(e) => onUpdateUnit(unit.id, { assignedWeek: e.target.value ? Number(e.target.value) : null })}
-                        className="apex-input w-full py-1.5 text-xs"
-                      >
-                        <option value="">None</option>
-                        {Array.from({ length: 27 }, (_, i) => i + 1).map((w) => (
-                          <option key={w} value={w}>W{w}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] font-bold text-slate-500">Subtopics</p>
-                    <div className="space-y-1.5">
-                      {unit.subtopics.map((st) => (
+                return (
+                  <>
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      {stageLabels.map(([unitKey, subKey, label]) => (
                         <label
-                          key={st.id}
-                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer ${
-                            st.done ? 'bg-emerald-50 border-emerald-200 text-emerald-800 line-through' : 'bg-slate-50 border-slate-200/70 text-slate-700'
-                          }`}
+                          key={unitKey}
+                          className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap"
                         >
                           <input
                             type="checkbox"
-                            checked={st.done}
-                            onChange={() =>
-                              onUpdateUnit(unit.id, {
-                                subtopics: unit.subtopics.map((s) => (s.id === st.id ? { ...s, done: !s.done } : s)),
-                              })
-                            }
-                            className="w-3.5 h-3.5 accent-emerald-600"
+                            checked={unit[unitKey]}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              const nextSubs = unit.subtopics.map((s) => {
+                                const next = {
+                                  ...s,
+                                  learn: s.learn ?? s.done,
+                                  practice: s.practice ?? s.done,
+                                  recall: s.recall ?? s.done,
+                                  [subKey]: checked,
+                                };
+                                next.done = !!(next.learn && next.practice && next.recall);
+                                return next;
+                              });
+                              onUpdateUnit(
+                                unit.id,
+                                { [unitKey]: checked, subtopics: nextSubs },
+                                unitKey === 'stageLearn' && checked && !unit.stageLearn,
+                              );
+                            }}
+                            className="w-4 h-4 rounded accent-[#2563EB]"
                           />
-                          <span>{language === 'en' ? st.en : st.si}</span>
+                          {label}
                         </label>
                       ))}
+                      <button
+                        onClick={() => setExpandedId(isOpen ? null : unit.id)}
+                        className="text-[11px] font-bold text-[#2563EB] flex items-center gap-0.5 whitespace-nowrap shrink-0"
+                      >
+                        {isOpen ? 'Less' : `${subDoneCount}/${unit.subtopics.length}`}
+                        {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      </button>
                     </div>
-                  </div>
-                </div>
-              )}
+
+                    {verified && (
+                      <div className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                        <ShieldCheck className="w-3.5 h-3.5" /> {tr('verifiedMastered', language)}
+                      </div>
+                    )}
+
+                    {/* Expanded Details (10-Q Validator, Week, Per-Subtopic 3-Stage Tracker) */}
+                    {isOpen && (
+                      <div className="pt-3 mt-1 border-t border-slate-100 space-y-3">
+                        <div className="grid grid-cols-3 gap-2 text-xs">
+                          <label className="space-y-1">
+                            <span className="text-[10px] font-semibold text-slate-500">10-Q Full</span>
+                            <input
+                              type="number" min={0} max={10} value={unit.validatorFull}
+                              onChange={(e) => onUpdateUnit(unit.id, { validatorFull: Math.min(10, Math.max(0, Number(e.target.value) || 0)) })}
+                              className="apex-input w-full py-1.5 text-xs"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[10px] font-semibold text-slate-500">10-Q Part</span>
+                            <input
+                              type="number" min={0} max={10} value={unit.validatorPartial}
+                              onChange={(e) => onUpdateUnit(unit.id, { validatorPartial: Math.min(10, Math.max(0, Number(e.target.value) || 0)) })}
+                              className="apex-input w-full py-1.5 text-xs"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[10px] font-semibold text-slate-500">Week (1–27)</span>
+                            <select
+                              value={unit.assignedWeek ?? ''}
+                              onChange={(e) => onUpdateUnit(unit.id, { assignedWeek: e.target.value ? Number(e.target.value) : null })}
+                              className="apex-input w-full py-1.5 text-xs"
+                            >
+                              <option value="">None</option>
+                              {Array.from({ length: 27 }, (_, i) => i + 1).map((w) => (
+                                <option key={w} value={w}>W{w}</option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[11px] font-bold text-slate-500">
+                              {language === 'en' ? 'Subtopics' : 'අනු-මාතෘකා'}
+                            </p>
+                            <span className="text-[10px] font-bold text-[#2563EB] bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full">
+                              {subDoneCount}/{unit.subtopics.length} {language === 'en' ? 'mastered' : 'අවසන්'}
+                            </span>
+                          </div>
+
+                          {isMaths && (
+                            <p className="text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 rounded-xl px-2.5 py-1.5">
+                              {language === 'en'
+                                ? 'Maths Flow: Learn (Theory & Examples) → Solve (Past Problems by hand) → Recall (Proofs & Speed).'
+                                : 'ගණිතය සඳහා: න්‍යාය (Theory) → ගණන් (Past Papers තනියම හැදීම) → සාධන (Theorems හා වේගය).'}
+                            </p>
+                          )}
+
+                          <div className="space-y-2">
+                            {unit.subtopics.map((st) => {
+                              const learn = st.learn ?? st.done;
+                              const practice = st.practice ?? st.done;
+                              const recall = st.recall ?? st.done;
+                              const complete = learn && practice && recall;
+                              const doneStages = Number(learn) + Number(practice) + Number(recall);
+
+                              const toggleStage = (field: 'learn' | 'practice' | 'recall') => {
+                                const nextSubs = unit.subtopics.map((s) => {
+                                  if (s.id !== st.id) return s;
+                                  const l = s.learn ?? s.done;
+                                  const p = s.practice ?? s.done;
+                                  const r = s.recall ?? s.done;
+                                  const updated = {
+                                    ...s,
+                                    learn: field === 'learn' ? !l : l,
+                                    practice: field === 'practice' ? !p : p,
+                                    recall: field === 'recall' ? !r : r,
+                                  };
+                                  updated.done = !!(updated.learn && updated.practice && updated.recall);
+                                  return updated;
+                                });
+
+                                const allLearn = nextSubs.every((s) => s.learn ?? s.done);
+                                const allPractice = nextSubs.every((s) => s.practice ?? s.done);
+                                const allRecall = nextSubs.every((s) => s.recall ?? s.done);
+                                const newlyCompletedUnitLearn = allLearn && !unit.stageLearn;
+
+                                onUpdateUnit(
+                                  unit.id,
+                                  {
+                                    subtopics: nextSubs,
+                                    stageLearn: allLearn,
+                                    stagePractice: allPractice,
+                                    stageRecall: allRecall,
+                                  },
+                                  newlyCompletedUnitLearn,
+                                );
+                              };
+
+                              return (
+                                <div
+                                  key={st.id}
+                                  className={`p-3 rounded-2xl border space-y-2 transition-all ${
+                                    complete
+                                      ? 'bg-emerald-50/60 border-emerald-200'
+                                      : 'bg-slate-50/80 border-slate-200/80'
+                                  }`}
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <span
+                                      className={`text-xs font-bold leading-snug ${
+                                        complete ? 'text-emerald-800' : 'text-slate-800'
+                                      }`}
+                                    >
+                                      {language === 'en' ? st.en : st.si}
+                                    </span>
+                                    <span
+                                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
+                                        complete
+                                          ? 'bg-emerald-100 text-emerald-700'
+                                          : 'bg-white border border-slate-200 text-slate-500'
+                                      }`}
+                                    >
+                                      {complete ? '✓ 3/3' : `${doneStages}/3`}
+                                    </span>
+                                  </div>
+
+                                  <div className="grid grid-cols-3 gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleStage('learn')}
+                                      className={`py-1.5 px-1.5 rounded-xl text-[11px] font-bold border transition-all flex items-center justify-center gap-1 ${
+                                        learn
+                                          ? 'bg-[#EFF6FF] border-blue-300 text-[#2563EB]'
+                                          : 'bg-white border-slate-200 text-slate-500'
+                                      }`}
+                                    >
+                                      <span>{learn ? '✓' : '○'}</span>
+                                      <span className="truncate">{stageLabels[0][2]}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleStage('practice')}
+                                      className={`py-1.5 px-1.5 rounded-xl text-[11px] font-bold border transition-all flex items-center justify-center gap-1 ${
+                                        practice
+                                          ? 'bg-amber-50 border-amber-300 text-amber-700'
+                                          : 'bg-white border-slate-200 text-slate-500'
+                                      }`}
+                                    >
+                                      <span>{practice ? '✓' : '○'}</span>
+                                      <span className="truncate">{stageLabels[1][2]}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleStage('recall')}
+                                      className={`py-1.5 px-1.5 rounded-xl text-[11px] font-bold border transition-all flex items-center justify-center gap-1 ${
+                                        recall
+                                          ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                                          : 'bg-white border-slate-200 text-slate-500'
+                                      }`}
+                                    >
+                                      <span>{recall ? '✓' : '○'}</span>
+                                      <span className="truncate">{stageLabels[2][2]}</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           );
         })}

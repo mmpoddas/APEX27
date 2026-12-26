@@ -44,7 +44,21 @@ export function mergeStateWithDefaults(saved: Partial<AppState>): AppState {
       ...userUnit,
       subtopics: defUnit.subtopics.map((ds) => {
         const us = savedSubMap.get(ds.id);
-        return us ? { ...ds, done: !!us.done } : ds;
+        if (!us) return { ...ds, learn: false, practice: false, recall: false };
+        const hasGranular =
+          typeof us.learn === 'boolean' ||
+          typeof us.practice === 'boolean' ||
+          typeof us.recall === 'boolean';
+        const learn = hasGranular ? !!us.learn : !!us.done;
+        const practice = hasGranular ? !!us.practice : !!us.done;
+        const recall = hasGranular ? !!us.recall : !!us.done;
+        return {
+          ...ds,
+          learn,
+          practice,
+          recall,
+          done: learn && practice && recall,
+        };
       }),
     };
   });

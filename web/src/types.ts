@@ -15,6 +15,9 @@ export interface SubtopicItem {
   en: string;
   si: string;
   done: boolean;
+  learn?: boolean;
+  practice?: boolean;
+  recall?: boolean;
 }
 
 export interface SyllabusUnit {

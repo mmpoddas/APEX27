@@ -73,14 +73,14 @@ const GUIDE_SECTIONS: GuideStep[] = [
     pointsEn: [
       'Switch between Physics (11), Chemistry (14), and Maths Pure+Applied (28).',
       'Pick your mastery: Lv 1 (<50% Unknown), Lv 2 (Medium), Lv 3 (75%+ Solid).',
-      'Tick Learn → Practice → Recall. Ticking "Learn" auto-schedules Day +3, +7, and +14 recall chits!',
+      'Tick Learn → Practice → Recall on each subtopic (Physics/Chemistry) or Learn → Solve → Recall (Maths). Completing all subtopics auto-completes the unit!',
       'ROI Calculator: Enter MCQs left, exam marks, and hrs/wk to see Marks/week — study highest ROI lessons first.',
-      'Tap "More" on any unit for subtopics, Roadmap week (W1–W27), and the 10-Q Mastery test.',
+      'Tap the subtopic counter (e.g. 0/5) on any unit for subtopics, Roadmap week (W1–W27), and the 10-Q Mastery test.',
     ],
     pointsSi: [
       'Physics (11), Chemistry (14), සහ Maths (Pure+Applied 28) අතර මාරු වෙන්න.',
       'එක් එක් පාඩමේ මට්ටම තෝරන්න: Lv 1 (<50%), Lv 2 (මධ්‍යම), Lv 3 (75%+).',
-      'Learn → Practice → Recall තුනම tick කරන්න. "Learn" tick කළ ගමන් දින +3, +7, +14 Recall චිට් auto හැදෙනවා!',
+      'හැම අනු-මාතෘකාවකම වෙන වෙනම Learn → Practice → Recall (ගණිතයට න්‍යාය → ගණන් → සාධන) tick කරන්න. ඔක්කොම ඉවර වුණාම මුළු පාඩමම auto tick වෙනවා!',
       'ROI Calculator: ඉතිරි MCQs, ලකුණු හා සතියට පැය දාලා වැඩිම ලකුණු එන පාඩම මුලින් තෝරගන්න.',
       'ඕනෑම පාඩමක "More" ඔබලා අනු-මාතෘකා, සති 27 සැලැස්ම, සහ 10-Q test එක බලන්න.',
     ],

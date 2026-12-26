@@ -1,14 +1,14 @@
 {
-  "otaVersion": "2.1.0",
-  "otaVersionCode": 8,
+  "otaVersion": "2.1.1",
+  "otaVersionCode": 9,
   "minApkVersionCode": 4,
   "latestApkVersionCode": 4,
   "latestApkVersionName": "2.0.2",
   "bundleUrl": "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip",
-  "sha256": "c6aee2983fb572eaaa2265bf45b0f732bbe8d1e2a0883aae5ab81114520b0214",
-  "sizeBytes": 1233069,
-  "publishedAt": "2026-12-26T04:55:37.781Z",
-  "releaseNotes": "Replaced APEX AI tab with Daily Plan (Today & Tomorrow, 20h+ daily budget up to 24h, time slots, 20h template, pull chits & Start New Day).",
+  "sha256": "e40eaae7703a516db087ace9789a9b59fc005062a536c1f5f64245b00b126152",
+  "sizeBytes": 1234217,
+  "publishedAt": "2026-12-26T06:35:12.994Z",
+  "releaseNotes": "Added per-subtopic Learn/Practice/Recall tracking (and Maths Learn/Solve/Recall) with two-way unit auto-sync.",
   "apkDirectUrl": "https://github.com/mmpoddas/APEX27/releases/download/v2.0.2/APEX27-v2.0.2-release.apk",
   "apkDownloadUrl": "https://github.com/mmpoddas/APEX27/releases/latest"
 }
