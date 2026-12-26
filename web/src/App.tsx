@@ -33,6 +33,8 @@ import { ChitModal } from './components/ChitModal';
 import { SettingsModal } from './components/SettingsModal';
 import { OtaUpdateModal } from './components/OtaUpdateModal';
 import { UserGuideModal } from './components/UserGuideModal';
+import { UrgencyWakeupModal } from './components/UrgencyWakeupModal';
+import { TeacherPlaybookModal } from './components/TeacherPlaybookModal';
 import { Toast } from './components/Toast';
 import { DashboardView } from './views/DashboardView';
 import { SyllabusView } from './views/SyllabusView';
@@ -47,6 +49,9 @@ export function App() {
   const [chitOpen, setChitOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [urgencyOpen, setUrgencyOpen] = useState(false);
+  const [playbookOpen, setPlaybookOpen] = useState(false);
+  const urgencyBootedRef = useRef(false);
   const [otaPopupOpen, setOtaPopupOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone?: 'info' | 'warn' } | null>(null);
   const [otaStatus, setOtaStatus] = useState<OtaStatus>(() => getAppInfo());
@@ -80,10 +85,11 @@ export function App() {
     let alive = true;
     void loadAppState().then((saved) => {
       if (!alive) return;
-      if (saved && saved.syllabus?.length) {
-        setState(saved);
-      } else {
-        setState(createFreshState());
+      const next = saved && saved.syllabus?.length ? saved : createFreshState();
+      setState(next);
+      if (!urgencyBootedRef.current && next.settings.urgencyOnOpen !== false) {
+        urgencyBootedRef.current = true;
+        setUrgencyOpen(true);
       }
     });
     return () => {
@@ -129,6 +135,15 @@ export function App() {
   // Modals / Settings sub-pages -> Tab history stack -> Home -> Exit App!
   useEffect(() => {
     window.__apexHandleBack = () => {
+      if (urgencyOpen) {
+        if (window.__apexUrgencyBack) return window.__apexUrgencyBack();
+        return true;
+      }
+      if (playbookOpen) {
+        if (window.__apexPlaybookBack) return window.__apexPlaybookBack();
+        setPlaybookOpen(false);
+        return true;
+      }
       if (otaPopupOpen) {
         if (!otaStatus.downloading) setOtaPopupOpen(false);
         return true;
@@ -170,7 +185,7 @@ export function App() {
     return () => {
       delete window.__apexHandleBack;
     };
-  }, [otaPopupOpen, otaStatus.downloading, guideOpen, settingsOpen, chitOpen, activeTab]);
+  }, [urgencyOpen, playbookOpen, otaPopupOpen, otaStatus.downloading, guideOpen, settingsOpen, chitOpen, activeTab]);
 
   // Keyboard shortcuts on desktop
   useEffect(() => {
@@ -313,6 +328,8 @@ export function App() {
           onUpdateSettings={(patch) => setState((p) => (p ? { ...p, settings: { ...p.settings, ...patch } } : p))}
           onUpsertLog={handleUpsertLog}
           onUpdateDistractions={(distractions) => setState((p) => (p ? { ...p, distractions } : p))}
+          onOpenUrgency={() => setUrgencyOpen(true)}
+          onOpenPlaybook={() => setPlaybookOpen(true)}
           onShowToast={showToast}
         />
       )}
@@ -442,6 +459,7 @@ export function App() {
           triggerApkDownloadInstall();
         }}
         onOpenGuide={() => setGuideOpen(true)}
+        onOpenPlaybook={() => setPlaybookOpen(true)}
       />
 
       <UserGuideModal
@@ -453,6 +471,55 @@ export function App() {
             p ? { ...p, settings: { ...p.settings, language: p.settings.language === 'en' ? 'si' : 'en' } } : p,
           )
         }
+      />
+
+      <TeacherPlaybookModal
+        open={playbookOpen}
+        onClose={() => setPlaybookOpen(false)}
+        state={state}
+        onToggleRule={(ruleId) => {
+          setState((p) => {
+            if (!p) return p;
+            const list = p.settings.teacherChecklist || [];
+            const nextList = list.includes(ruleId)
+              ? list.filter((x) => x !== ruleId)
+              : [...list, ruleId];
+            return { ...p, settings: { ...p.settings, teacherChecklist: nextList } };
+          });
+        }}
+        onApplyChem80Preset={() => {
+          setState((p) =>
+            p
+              ? {
+                  ...p,
+                  blueprint: {
+                    ...p.blueprint,
+                    chemistry: {
+                      mcqPartA: 28,
+                      mcqABCD: 7,
+                      mcqTF: 8,
+                      struct: [90, 90, 70, 50],
+                      essay: [140, 140, 100, 70],
+                    },
+                  },
+                }
+              : p,
+          );
+        }}
+        onNavigateTab={navigateTab}
+        onShowToast={showToast}
+      />
+
+      <UrgencyWakeupModal
+        open={urgencyOpen}
+        onClose={() => setUrgencyOpen(false)}
+        onStartDeepWork={() => navigateTab('focus')}
+        language={state.settings.language}
+        personalVow={state.settings.personalVow}
+        missionStartDate={state.settings.missionStartDate || '2026-12-26'}
+        studyLogs={state.studyLogs}
+        recoveryThresholdHours={state.settings.recoveryThresholdHours}
+        dailyTargetHours={state.settings.dailyTargetHours}
       />
 
       {/* In-App Live OTA / APK Update Popup Modal */}

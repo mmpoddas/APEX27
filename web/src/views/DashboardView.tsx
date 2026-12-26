@@ -10,6 +10,8 @@ import {
   ShieldAlert,
   CheckCircle2,
   Trash2,
+  GraduationCap,
+  ChevronRight,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -22,14 +24,18 @@ import {
   Cell,
 } from 'recharts';
 import type { AppState, DailyStudyLog, DistractionRule, Subject } from '../types';
-import { SUBJECT_META, tr } from '../i18n';
+import { tr } from '../i18n';
 import { addDaysISO, daysUntil, todayISO, uid } from '../db';
+import { Mission218Tracker } from '../components/Mission218Tracker';
+import { TEACHER_PLAYBOOK } from '../data/teacherPlaybook';
 
 interface DashboardViewProps {
   state: AppState;
   onUpdateSettings: (patch: Partial<AppState['settings']>) => void;
   onUpsertLog: (log: DailyStudyLog) => void;
   onUpdateDistractions: (rules: DistractionRule[]) => void;
+  onOpenUrgency: () => void;
+  onOpenPlaybook: () => void;
   onShowToast: (msg: string, tone?: 'info' | 'warn') => void;
 }
 
@@ -38,6 +44,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onUpdateSettings,
   onUpsertLog,
   onUpdateDistractions,
+  onOpenUrgency,
+  onOpenPlaybook,
   onShowToast,
 }) => {
   const { settings, studyLogs, distractions, syllabus } = state;
@@ -71,23 +79,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const beastModeActive =
     studyLogs.length > 0 && yesterdayTotal < settings.recoveryThresholdHours;
 
-  const mission21 = useMemo(() => {
-    const map = new Map(studyLogs.map((l) => [l.date, l]));
-    const days: Array<{ date: string; hours: number; hit: boolean; num: number }> = [];
-    for (let i = 0; i < 21; i++) {
-      const dt = addDaysISO(today, -(20 - i));
-      const l = map.get(dt);
-      const hrs = l ? Number((l.mathsHours + l.physicsHours + l.chemistryHours).toFixed(1)) : 0;
-      days.push({
-        date: dt,
-        hours: hrs,
-        hit: hrs >= settings.recoveryThresholdHours,
-        num: i + 1,
-      });
-    }
-    const lockedCount = days.filter((d) => d.hit).length;
-    return { days, lockedCount };
-  }, [studyLogs, today, settings.recoveryThresholdHours]);
+  const playbookTotal = useMemo(
+    () => TEACHER_PLAYBOOK.reduce((acc, c) => acc + c.rules.length, 0),
+    [],
+  );
+  const playbookDone = useMemo(() => {
+    const set = new Set(settings.teacherChecklist || []);
+    return TEACHER_PLAYBOOK.reduce((acc, c) => acc + c.rules.filter((r) => set.has(r.id)).length, 0);
+  }, [settings.teacherChecklist]);
 
   const weeklyBalance = useMemo(() => {
     const cutoff = addDaysISO(today, -6);
@@ -181,14 +180,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {tr('realityCardTitle', lang)}
             </h2>
           </button>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={onOpenUrgency}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-600 hover:bg-red-700 text-white text-[10px] font-extrabold whitespace-nowrap shrink-0 shadow-sm active:scale-95 transition-transform"
+            >
+              <ShieldAlert className="w-3 h-3" />
+              {tr('realityCheckBtn', lang)}
+            </button>
             {!settings.realityCardCollapsed && (
               <button
                 onClick={() => {
                   setVowDraft(settings.personalVow);
                   setEditingVow((v) => !v);
                 }}
-                className="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 rounded-lg"
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 px-1.5 py-1 rounded-lg"
               >
                 {editingVow ? tr('cancel', lang) : 'Edit'}
               </button>
@@ -268,6 +274,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </p>
               </div>
             </div>
+
+            <p className="text-[11px] font-semibold text-red-700/90 font-sinhala">
+              {lang === 'en'
+                ? '⚠️ Treat July as non-existent. Dec & Apr vanish like 1 month combined.'
+                : '⚠️ ජූලි මාසය නෑ කියලා හිතන්න — දෙසැම්බර් සහ අප්‍රේල් එක මාසයක් වගේ ඉක්මනින් ඉවර වෙනවා!'}
+            </p>
           </>
         )}
       </section>
@@ -293,38 +305,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* 2. Mission 21 Circular Streak Card (Exact Reference Screenshot 3 Style!) */}
-      <section className="apex-card rounded-3xl p-4 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base font-extrabold text-slate-900">{tr('mission21', lang)}</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {mission21.lockedCount} / 21 {lang === 'en' ? `days locked (≥${settings.recoveryThresholdHours}h/day)` : 'දින සම්පූර්ණයි'}
+      {/* 2. Full Day 1 -> Day 218 Mission Tracker (Local Time 24h Rollover + Red Missed Days!) */}
+      <Mission218Tracker
+        language={lang}
+        missionStartDate={settings.missionStartDate || '2026-12-26'}
+        studyLogs={studyLogs}
+        recoveryThresholdHours={settings.recoveryThresholdHours}
+        dailyTargetHours={settings.dailyTargetHours}
+        onUpsertLog={onUpsertLog}
+        onShowToast={onShowToast}
+      />
+
+      {/* 2b. Compact 7-Master A/L Teacher Playbook Launcher */}
+      <button
+        type="button"
+        onClick={onOpenPlaybook}
+        className="w-full apex-card rounded-3xl p-4 flex items-center justify-between gap-3 text-left hover:border-indigo-200 transition-colors active:scale-[0.99]"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
+            <GraduationCap className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-extrabold text-slate-900 truncate">
+                {tr('teacherPlaybook', lang)}
+              </p>
+              <span className="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-extrabold shrink-0">
+                7
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 truncate mt-0.5">
+              {lang === 'en'
+                ? `Amila • Charitha • Ruwan • Madushan • Anuradha • Ukuwela • Mahen (${playbookDone}/${playbookTotal})`
+                : `අමිල • චරිත • රුවන් • මදුෂාන් • අනුරාධ • උකුවෙල • මහේන් (${playbookDone}/${playbookTotal})`}
             </p>
           </div>
-          <span className="apex-pill bg-[#EFF6FF] text-[#2563EB] border border-blue-100 px-3 py-1.5">
-            Habit Lock
-          </span>
         </div>
-
-        <div className="grid grid-cols-7 gap-2">
-          {mission21.days.map((day) => (
-            <div
-              key={day.date}
-              title={`${day.date}: ${day.hours}h`}
-              className={`aspect-square rounded-full flex items-center justify-center text-xs font-bold transition-all ${
-                day.hit
-                  ? 'bg-[#2563EB] text-white shadow-[0_4px_12px_rgba(37,99,235,0.28)]'
-                  : day.hours > 0
-                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                    : 'bg-[#F1F5F9] text-slate-500'
-              }`}
-            >
-              {day.num}
-            </div>
-          ))}
-        </div>
-      </section>
+        <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+      </button>
 
       {/* 3. 3-Subject Balance Guard (Exact Reference Screenshot 3 Style!) */}
       <section className="apex-card rounded-3xl p-4 sm:p-5 space-y-4">

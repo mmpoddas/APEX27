@@ -73,7 +73,16 @@ export function mergeStateWithDefaults(saved: Partial<AppState>): AppState {
     ...base,
     ...saved,
     version: Math.max(base.version, saved.version || 1),
-    settings: { ...base.settings, ...(saved.settings || {}) },
+    settings: {
+      ...base.settings,
+      ...(saved.settings || {}),
+      missionStartDate: saved.settings?.missionStartDate || '2026-12-26',
+      urgencyOnOpen:
+        typeof saved.settings?.urgencyOnOpen === 'boolean' ? saved.settings.urgencyOnOpen : true,
+      teacherChecklist: Array.isArray(saved.settings?.teacherChecklist)
+        ? saved.settings.teacherChecklist
+        : [],
+    },
     syllabus: mergedSyllabus,
     pastPapers: mergedPapers,
     studyLogs: Array.isArray(saved.studyLogs) ? saved.studyLogs : base.studyLogs,
@@ -300,6 +309,51 @@ export function daysUntil(targetISO: string): number {
   const [y, m, d] = targetISO.split('-').map(Number);
   const end = new Date(y, m - 1, d).getTime();
   return Math.max(0, Math.ceil((end - start) / 86400000));
+}
+
+export function daysBetweenLocal(fromISO: string, toISO: string): number {
+  const [fy, fm, fd] = fromISO.split('-').map(Number);
+  const [ty, tm, td] = toISO.split('-').map(Number);
+  const from = new Date(fy, fm - 1, fd).getTime();
+  const to = new Date(ty, tm - 1, td).getTime();
+  return Math.round((to - from) / 86400000);
+}
+
+export function getExactLocalCountdown(targetISO: string, now: Date = new Date()): {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  totalMs: number;
+} {
+  const [y, m, d] = targetISO.split('-').map(Number);
+  const target = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+  const diff = Math.max(0, target - now.getTime());
+  const totalSec = Math.floor(diff / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  return { days, hours, minutes, seconds, totalMs: diff };
+}
+
+export function getLocalMidnightCountdown(now: Date = new Date()): {
+  hours: number;
+  minutes: number;
+  seconds: number;
+  label: string;
+} {
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0).getTime();
+  const sec = Math.max(0, Math.floor((nextMidnight - now.getTime()) / 1000));
+  const hours = Math.floor(sec / 3600);
+  const minutes = Math.floor((sec % 3600) / 60);
+  const seconds = sec % 60;
+  return {
+    hours,
+    minutes,
+    seconds,
+    label: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`,
+  };
 }
 
 export function uid(prefix = 'id'): string {

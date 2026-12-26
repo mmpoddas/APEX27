@@ -48,12 +48,14 @@ export const TEXT: Record<string, { en: string; si: string }> = {
   countdownSyllabus: { en: 'Syllabus End (Jun 30)', si: 'නිර්දේශය අවසන් (ජූනි 30)' },
   countdownExam: { en: 'A/L Exam (Aug 01)', si: 'A/L විභාගය (අගෝ 01)' },
   daysLeft: { en: 'days', si: 'දින' },
-  mission21: { en: 'Mission 21 Streak', si: 'මිෂන් 21 දින චක්‍රය' },
+  mission21: { en: 'Mission 218 Tracker', si: 'දින 218 මෙහෙයුම (1 → 218)' },
   beastModeTitle: { en: 'Recovery Mode Active', si: 'නැවත නැගිටීම සක්‍රියයි' },
   beastModeDesc: {
     en: 'Yesterday dropped below your goal. Never miss 2 days in a row — lock in today!',
     si: 'ඊයේ ඉලක්කයට වඩා අඩු වුණා. දින 2ක් එක දිගට මග හරින්න එපා — අද අල්ලගන්න!',
   },
+  teacherPlaybook: { en: '7-Master A/L Playbook', si: 'ගුරු උපදෙස් 7 (Playbook)' },
+  realityCheckBtn: { en: 'FFF Wake-Up', si: 'FFF යථාර්ථය' },
   subjectBalance: { en: '3-Subject Balance Guard', si: 'විෂය 3 සමතුලිතතාවය' },
   imbalanceWarning: {
     en: 'Imbalance (<25%) — balance Maths, Physics & Chemistry to avoid A-S-S!',

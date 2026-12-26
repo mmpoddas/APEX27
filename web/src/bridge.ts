@@ -33,6 +33,8 @@ declare global {
     __apexHandleBack?: () => boolean;
     __apexSettingsBack?: () => boolean;
     __apexGuideBack?: () => boolean;
+    __apexUrgencyBack?: () => boolean;
+    __apexPlaybookBack?: () => boolean;
   }
 }
 
@@ -50,8 +52,8 @@ export function getAppInfo(): OtaStatus {
     isAndroid: false,
     apkVersionName: '2.0.2',
     apkVersionCode: 4,
-    otaVersion: '2.1.1',
-    otaVersionCode: 9,
+    otaVersion: '3.0.0',
+    otaVersionCode: 10,
     updateAvailable: false,
     apkUpgradeRequired: false,
   };

@@ -194,6 +194,9 @@ export interface AppSettings {
   otaRepoUrl: string;
   usingSampleData: boolean;
   lastMonthlyAudit: string;
+  missionStartDate: string; // YYYY-MM-DD (Day 1 of 218-day mission)
+  urgencyOnOpen: boolean; // Show FFF -> A3 wake-up check on every app open
+  teacherChecklist: string[]; // Checked item IDs from 7-Master Playbook
 }
 
 export type DailyPlanSlot = 'morning' | 'day' | 'afternoon' | 'night' | 'late';

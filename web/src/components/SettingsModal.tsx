@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   HardDrive,
   HelpCircle,
+  GraduationCap,
 } from 'lucide-react';
 import type { AppSettings, OtaStatus } from '../types';
 import { tr } from '../i18n';
@@ -34,6 +35,7 @@ interface SettingsModalProps {
   onApplyOta: () => void;
   onInstallApk: () => void;
   onOpenGuide: () => void;
+  onOpenPlaybook: () => void;
 }
 
 type Section = 'menu' | 'updates' | 'goals' | 'ai' | 'data';
@@ -52,6 +54,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onApplyOta,
   onInstallApk,
   onOpenGuide,
+  onOpenPlaybook,
 }) => {
   const [section, setSection] = useState<Section>('menu');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -115,6 +118,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="flex-1 overflow-y-auto p-5">
           {section === 'menu' && (
             <div className="divide-y divide-slate-100">
+              <MenuRow
+                icon={GraduationCap}
+                iconColor="text-indigo-600 bg-indigo-50"
+                title={lang === 'en' ? '7-Master A/L Playbook' : 'ගුරු උපදෙස් 7 (Playbook)'}
+                subtitle={lang === 'en' ? 'Rules from 7 top A/L teacher sessions' : 'ගුරුවරුන් 7 දෙනාගේම A3 සැලසුම්'}
+                badge="NEW"
+                onClick={() => {
+                  closeAll();
+                  onOpenPlaybook();
+                }}
+              />
               <MenuRow
                 icon={HelpCircle}
                 iconColor="text-blue-600 bg-blue-50"
@@ -267,6 +281,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => onUpdateSettings({ reminderTime: e.target.value })}
                   className="apex-input w-full"
                 />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-700">
+                  {lang === 'en' ? 'Mission Day 1 Start Date' : 'දින 218 මෙහෙයුමේ ආරම්භක දිනය'}
+                </span>
+                <input
+                  type="date"
+                  value={settings.missionStartDate || '2026-12-26'}
+                  onChange={(e) => onUpdateSettings({ missionStartDate: e.target.value || '2026-12-26' })}
+                  className="apex-input w-full"
+                />
+              </label>
+              <label className="flex items-center gap-3 p-3.5 rounded-2xl bg-red-50/70 border border-red-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.urgencyOnOpen !== false}
+                  onChange={(e) => onUpdateSettings({ urgencyOnOpen: e.target.checked })}
+                  className="w-4 h-4 accent-red-600"
+                />
+                <span className="text-xs font-semibold text-red-900">
+                  {lang === 'en' ? 'Show FFF Wake-Up Check on every app open' : 'ඇප් එක අරින හැම වෙලේම FFF Wake-Up පෙන්වන්න'}
+                </span>
               </label>
               <label className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
                 <input
