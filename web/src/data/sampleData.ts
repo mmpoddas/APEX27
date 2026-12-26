@@ -95,6 +95,14 @@ export function createFreshState(keepApiKey = ''): AppState {
       actualWastedHours: 0,
       timeLeakNote: '',
     },
+    dailyPlan: {
+      todayDate: today,
+      tomorrowDate: addDaysISO(today, 1),
+      targetHours: 20,
+      todayTasks: [],
+      tomorrowTasks: [],
+      deskReady: false,
+    },
     distractions: DEFAULT_DISTRACTIONS.map((d) => ({ ...d })),
     blueprint: JSON.parse(JSON.stringify(DEFAULT_BLUEPRINT)) as MarksBlueprint,
     coachHistory: [

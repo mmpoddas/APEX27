@@ -38,7 +38,7 @@ import { DashboardView } from './views/DashboardView';
 import { SyllabusView } from './views/SyllabusView';
 import { FocusView } from './views/FocusView';
 import { PapersVaultView } from './views/PapersVaultView';
-import { CoachView } from './views/CoachView';
+import { DailyPlanView } from './views/DailyPlanView';
 
 export function App() {
   const [state, setState] = useState<AppState | null>(null);
@@ -189,7 +189,7 @@ export function App() {
       else if (e.key === '2') navigateTab('syllabus');
       else if (e.key === '3') navigateTab('focus');
       else if (e.key === '4') navigateTab('vault');
-      else if (e.key === '5') navigateTab('coach');
+      else if (e.key === '5') navigateTab('plan');
       else if (e.key.toLowerCase() === 'c') setChitOpen(true);
       else if (e.key.toLowerCase() === 'l') {
         setState((prev) =>
@@ -351,11 +351,10 @@ export function App() {
         />
       )}
 
-      {activeTab === 'coach' && (
-        <CoachView
+      {activeTab === 'plan' && (
+        <DailyPlanView
           state={state}
-          onUpdateCoachHistory={(coachHistory) => setState((p) => (p ? { ...p, coachHistory } : p))}
-          onSaveMistake={(item) => setState((p) => (p ? { ...p, mistakes: [item, ...p.mistakes] } : p))}
+          onUpdateDailyPlan={(dailyPlan) => setState((p) => (p ? { ...p, dailyPlan } : p))}
           onShowToast={showToast}
         />
       )}
@@ -389,10 +388,26 @@ export function App() {
                       { id: uid('task'), text: chit.text, subject: chit.subject, heavy: false, done: false, sourceChitId: chit.id },
                     ],
                   },
+                  dailyPlan: {
+                    ...p.dailyPlan,
+                    tomorrowTasks: [
+                      ...p.dailyPlan.tomorrowTasks,
+                      {
+                        id: uid('dp'),
+                        text: chit.text,
+                        subject: chit.subject,
+                        hours: 0.5,
+                        slot: 'late',
+                        mustFinish: false,
+                        done: false,
+                        createdAt: todayISO(),
+                      },
+                    ],
+                  },
                 }
               : p,
           );
-          showToast("Added to Tomorrow's Prep!");
+          showToast("Added to Tomorrow's Daily Plan!");
         }}
       />
 

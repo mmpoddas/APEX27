@@ -154,13 +154,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={() => setSection('goals')}
               />
               <MenuRow
-                icon={KeyRound}
-                iconColor="text-emerald-600 bg-emerald-50"
-                title="APEX AI (Gemini Key)"
-                subtitle={settings.geminiApiKey ? 'Saved securely on this device' : 'Offline Coach active'}
-                onClick={() => setSection('ai')}
-              />
-              <MenuRow
                 icon={Database}
                 iconColor="text-slate-700 bg-slate-100"
                 title={lang === 'en' ? 'Storage & Backup' : 'ගබඩාව, Backup සහ Reset'}

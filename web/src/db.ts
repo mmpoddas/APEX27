@@ -72,6 +72,26 @@ export function mergeStateWithDefaults(saved: Partial<AppState>): AppState {
     tomorrowPrep: saved.tomorrowPrep
       ? { ...base.tomorrowPrep, ...saved.tomorrowPrep }
       : base.tomorrowPrep,
+    dailyPlan: saved.dailyPlan
+      ? {
+          ...base.dailyPlan,
+          ...saved.dailyPlan,
+          todayTasks: Array.isArray(saved.dailyPlan.todayTasks) ? saved.dailyPlan.todayTasks : [],
+          tomorrowTasks: Array.isArray(saved.dailyPlan.tomorrowTasks) ? saved.dailyPlan.tomorrowTasks : [],
+        }
+      : {
+          ...base.dailyPlan,
+          tomorrowTasks: (saved.tomorrowPrep?.tasks || []).map((t) => ({
+            id: t.id,
+            text: t.text,
+            subject: t.subject,
+            hours: t.heavy ? 2 : 1,
+            slot: 'morning' as const,
+            mustFinish: !!t.heavy,
+            done: !!t.done,
+            createdAt: todayISO(),
+          })),
+        },
     blueprint: saved.blueprint
       ? {
           chemistry: { ...base.blueprint.chemistry, ...(saved.blueprint.chemistry || {}) },

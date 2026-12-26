@@ -1,14 +1,14 @@
 {
-  "otaVersion": "2.0.3",
-  "otaVersionCode": 7,
+  "otaVersion": "2.1.0",
+  "otaVersionCode": 8,
   "minApkVersionCode": 4,
   "latestApkVersionCode": 4,
   "latestApkVersionName": "2.0.2",
   "bundleUrl": "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip",
-  "sha256": "4917cdb15c63c17e29aee6644f19ec584a4e477b9c1fb6789c56c9b54d324594",
-  "sizeBytes": 1232486,
-  "publishedAt": "2026-12-26T04:13:48.797Z",
-  "releaseNotes": "Fixed top header overlap, kept badges single-line, and added bilingual User Guide (? button & Settings).",
+  "sha256": "c6aee2983fb572eaaa2265bf45b0f732bbe8d1e2a0883aae5ab81114520b0214",
+  "sizeBytes": 1233069,
+  "publishedAt": "2026-12-26T04:55:37.781Z",
+  "releaseNotes": "Replaced APEX AI tab with Daily Plan (Today & Tomorrow, 20h+ daily budget up to 24h, time slots, 20h template, pull chits & Start New Day).",
   "apkDirectUrl": "https://github.com/mmpoddas/APEX27/releases/download/v2.0.2/APEX27-v2.0.2-release.apk",
   "apkDownloadUrl": "https://github.com/mmpoddas/APEX27/releases/latest"
 }

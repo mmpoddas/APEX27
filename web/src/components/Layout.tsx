@@ -4,7 +4,7 @@ import {
   BookOpen,
   Clock,
   FileText,
-  Zap,
+  CalendarCheck,
   Plus,
   Settings,
   Download,
@@ -30,13 +30,13 @@ interface LayoutProps {
 const NAV_ITEMS: Array<{
   id: TabId;
   icon: React.ComponentType<{ className?: string }>;
-  labelKey: 'tabDashboard' | 'tabSyllabus' | 'tabFocus' | 'tabVault' | 'tabCoach';
+  labelKey: 'tabDashboard' | 'tabSyllabus' | 'tabFocus' | 'tabVault' | 'tabPlan';
 }> = [
   { id: 'dashboard', icon: Home, labelKey: 'tabDashboard' },
   { id: 'syllabus', icon: BookOpen, labelKey: 'tabSyllabus' },
   { id: 'focus', icon: Clock, labelKey: 'tabFocus' },
   { id: 'vault', icon: FileText, labelKey: 'tabVault' },
-  { id: 'coach', icon: Zap, labelKey: 'tabCoach' },
+  { id: 'plan', icon: CalendarCheck, labelKey: 'tabPlan' },
 ];
 
 export const Layout: React.FC<LayoutProps> = ({

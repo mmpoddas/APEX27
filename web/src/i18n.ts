@@ -43,7 +43,7 @@ export const TEXT: Record<string, { en: string; si: string }> = {
   tabSyllabus: { en: 'Syllabus', si: 'නිර්දේශය' },
   tabFocus: { en: 'Focus', si: 'කාලය' },
   tabVault: { en: 'Papers', si: 'පේපර්ස්' },
-  tabCoach: { en: 'APEX AI', si: 'APEX AI' },
+  tabPlan: { en: 'Daily Plan', si: 'සැලැස්ම' },
   realityCardTitle: { en: '2026 Reality & Promise', si: '2026 යථාර්ථය හා පොරොන්දුව' },
   countdownSyllabus: { en: 'Syllabus End (Jun 30)', si: 'නිර්දේශය අවසන් (ජූනි 30)' },
   countdownExam: { en: 'A/L Exam (Aug 01)', si: 'A/L විභාගය (අගෝ 01)' },

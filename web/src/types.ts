@@ -8,7 +8,7 @@ export type MasteryLevel = 1 | 2 | 3;
 
 export type StudyTrack = 'live' | 'backlog';
 
-export type TabId = 'dashboard' | 'syllabus' | 'focus' | 'vault' | 'coach';
+export type TabId = 'dashboard' | 'syllabus' | 'focus' | 'vault' | 'plan';
 
 export interface SubtopicItem {
   id: string;
@@ -193,6 +193,28 @@ export interface AppSettings {
   lastMonthlyAudit: string;
 }
 
+export type DailyPlanSlot = 'morning' | 'day' | 'afternoon' | 'night' | 'late';
+
+export interface DailyPlanItem {
+  id: string;
+  text: string;
+  subject: Subject | 'general';
+  hours: number; // 0.25 .. 12
+  slot: DailyPlanSlot;
+  mustFinish: boolean;
+  done: boolean;
+  createdAt: string;
+}
+
+export interface DailyPlanState {
+  todayDate: string; // YYYY-MM-DD
+  tomorrowDate: string; // YYYY-MM-DD
+  targetHours: number; // default 20 (supports up to 24h)
+  todayTasks: DailyPlanItem[];
+  tomorrowTasks: DailyPlanItem[];
+  deskReady: boolean;
+}
+
 export interface AppState {
   version: number;
   updatedAt: string;
@@ -204,6 +226,7 @@ export interface AppState {
   mistakes: MistakeItem[];
   chits: ChitItem[];
   tomorrowPrep: TomorrowPrep;
+  dailyPlan: DailyPlanState;
   distractions: DistractionRule[];
   blueprint: MarksBlueprint;
   coachHistory: CoachMessage[];
