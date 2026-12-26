@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v2.0.2)'
         required: false
-        default: 'v1.0.0'
+        default: 'v2.0.2'
 
 permissions:
   contents: write
@@ -27,30 +27,53 @@ jobs:
         with:
           gradle-version: '8.8'
 
-      - name: Assemble Debug & Release APKs
-        working-directory: android
-        run: gradle assembleDebug assembleRelease --no-daemon
+      - name: Decode permanent signing keystore
+        env:
+          APEX_KEYSTORE_B64: ${{ secrets.APEX_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$APEX_KEYSTORE_B64" ]; then
+            echo "::error::APEX_KEYSTORE_B64 secret is missing!"
+            exit 1
+          fi
+          echo "$APEX_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/apex27-release.jks"
+          chmod 600 "$RUNNER_TEMP/apex27-release.jks"
 
-      - name: Prepare APK Files
+      - name: Assemble signed Release APK
+        working-directory: android
+        env:
+          APEX_KEYSTORE_PATH: ${{ runner.temp }}/apex27-release.jks
+          APEX_STORE_PASS: ${{ secrets.APEX_STORE_PASS }}
+          APEX_KEY_ALIAS: ${{ secrets.APEX_KEY_ALIAS }}
+          APEX_KEY_PASS: ${{ secrets.APEX_KEY_PASS }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Verify APK signature fingerprint & prepare file
+        env:
+          APEX_STORE_PASS: ${{ secrets.APEX_STORE_PASS }}
+          APEX_KEY_ALIAS: ${{ secrets.APEX_KEY_ALIAS }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ github.event.inputs.tag_name }}"
           fi
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-          cp android/app/build/outputs/apk/debug/app-debug.apk "APEX27-${TAG}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "APEX27-${TAG}-release.apk"
+          echo "=== Release APK Certificate Fingerprint ==="
+          keytool -printcert -jarfile "APEX27-${TAG}-release.apk" | grep -E "Owner:|SHA1:|SHA256:" || true
 
-      - name: Create GitHub Release & Upload APKs
+      - name: Create GitHub Release & Upload Signed APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: APEX 27 ${{ env.RELEASE_TAG }} (lk.apex.edu)
           body: |
-            Official Android APK build of **APEX 27** (`lk.apex.edu`) with custom prism icon and **AliExpress-style GitHub live OTA updates**.
+            Official **permanently signed** Android APK build of **APEX 27** (`lk.apex.edu`).
 
-            - Download `APEX27-${{ env.RELEASE_TAG }}.apk` below and install it on your Android device (Android 7.0+).
-            - Future UI/feature/syllabus updates arrive automatically over GitHub OTA without reinstalling the APK!
-          files: |
-            APEX27-${{ env.RELEASE_TAG }}.apk
-            APEX27-${{ env.RELEASE_TAG }}-release.apk
+            - Download `APEX27-${{ env.RELEASE_TAG }}-release.apk` below.
+            - Signed with the permanent APEX 27 release key so all future updates install smoothly **in-place** with zero package conflicts and zero data loss!
+            - Small UI/feature/syllabus updates continue arriving automatically via live OTA on app launch.
+          files: APEX27-${{ env.RELEASE_TAG }}-release.apk
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/apex27-release.jks"

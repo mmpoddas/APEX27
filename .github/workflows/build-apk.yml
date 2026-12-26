@@ -24,17 +24,33 @@ jobs:
         with:
           gradle-version: '8.8'
 
-      - name: Assemble Debug & Release APKs
-        working-directory: android
-        run: gradle assembleDebug assembleRelease --no-daemon
-
-      - name: Rename APKs clearly
+      - name: Decode permanent signing keystore
+        env:
+          APEX_KEYSTORE_B64: ${{ secrets.APEX_KEYSTORE_B64 }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk APEX27-debug.apk
-          cp android/app/build/outputs/apk/release/app-release.apk APEX27-release.apk
+          if [ -n "$APEX_KEYSTORE_B64" ]; then
+            echo "$APEX_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/apex27-release.jks"
+            chmod 600 "$RUNNER_TEMP/apex27-release.jks"
+            echo "APEX_KEYSTORE_PATH=$RUNNER_TEMP/apex27-release.jks" >> "$GITHUB_ENV"
+          fi
 
-      - name: Upload APK Artifacts
+      - name: Assemble signed Release APK
+        working-directory: android
+        env:
+          APEX_STORE_PASS: ${{ secrets.APEX_STORE_PASS }}
+          APEX_KEY_ALIAS: ${{ secrets.APEX_KEY_ALIAS }}
+          APEX_KEY_PASS: ${{ secrets.APEX_KEY_PASS }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK clearly
+        run: cp android/app/build/outputs/apk/release/app-release.apk APEX27-release.apk
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: APEX27-APKs
-          path: APEX27-*.apk
+          name: APEX27-Release-APK
+          path: APEX27-release.apk
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/apex27-release.jks"
