@@ -1,14 +1,14 @@
 {
-  "otaVersion": "3.2.0",
-  "otaVersionCode": 12,
+  "otaVersion": "1.1.1",
+  "otaVersionCode": 13,
   "minApkVersionCode": 5,
   "latestApkVersionCode": 5,
   "latestApkVersionName": "3.1.0",
   "bundleUrl": "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip",
-  "sha256": "261dc2b908bca3b6f38248ca80d68b3b77aefdc2309ea67090888871b5c9aa2a",
-  "sizeBytes": 1260091,
-  "publishedAt": "2026-12-26T14:08:35.962Z",
-  "releaseNotes": "NEW v3.2.0: 2010-2026 Question-by-Question Past Paper Tracker (Physics/Chemistry/Combined Maths) with Repeat Counter (1x/2x/3x+) + Random Question Dice Roller!",
+  "sha256": "69696edb7523d2f13e3b5cccb620ab36599afa00861f3ba6538bc3a8e7d5dc83",
+  "sizeBytes": 1260131,
+  "publishedAt": "2026-12-26T16:01:30.889Z",
+  "releaseNotes": "UI v1.1.1: Separate App Version (v3.1.0 APK) and live UI Version (v1.1.1) inside Settings → App Updates!",
   "apkDirectUrl": "https://github.com/mmpoddas/APEX27/releases/download/v3.1.0/APEX27-v3.1.0-release.apk",
   "apkDownloadUrl": "https://github.com/mmpoddas/APEX27/releases/latest"
 }

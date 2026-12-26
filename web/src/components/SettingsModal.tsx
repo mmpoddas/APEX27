@@ -148,7 +148,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     ? `New version v${otaStatus.latestOtaVersion} ready`
                     : otaStatus.updateAvailable
                       ? `Update v${otaStatus.latestOtaVersion} ready`
-                      : `Version ${otaStatus.isAndroid ? otaStatus.apkVersionName : otaStatus.otaVersion}`
+                      : `App v${otaStatus.apkVersionName} • UI v${otaStatus.otaVersion}`
                 }
                 badge={otaStatus.updateAvailable || otaStatus.apkUpgradeRequired ? 'NEW' : undefined}
                 onClick={() => setSection('updates')}
@@ -187,10 +187,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-2.5">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-slate-500 font-medium">
-                    {lang === 'en' ? 'Current Version' : 'දැනට ඇති වර්ෂන්'}
+                    {lang === 'en' ? 'App Version' : 'App වර්ෂන් (APK)'}
                   </span>
-                  <span className="font-extrabold text-slate-900">
-                    v{otaStatus.isAndroid ? otaStatus.apkVersionName : otaStatus.otaVersion}
+                  <span className="font-extrabold text-slate-900 tabular-nums">
+                    v{otaStatus.apkVersionName}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-sm border-t border-slate-200/70 pt-2.5">
+                  <span className="text-slate-500 font-medium">
+                    {lang === 'en' ? 'UI Version' : 'UI වර්ෂන් (Live)'}
+                  </span>
+                  <span className="font-extrabold text-[#2563EB] tabular-nums">
+                    v{otaStatus.otaVersion}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-semibold">
