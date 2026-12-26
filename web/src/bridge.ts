@@ -30,6 +30,8 @@ declare global {
     __apexOtaCallback?: (payload: OtaStatus) => void;
     __apexImportCallback?: (json: string) => void;
     __apexToastCallback?: (message: string) => void;
+    __apexHandleBack?: () => boolean;
+    __apexSettingsBack?: () => boolean;
   }
 }
 
@@ -45,10 +47,10 @@ export function getAppInfo(): OtaStatus {
   }
   return {
     isAndroid: false,
-    apkVersionName: '2.0.0',
-    apkVersionCode: 2,
-    otaVersion: '2.0.0',
-    otaVersionCode: 4,
+    apkVersionName: '2.0.1',
+    apkVersionCode: 3,
+    otaVersion: '2.0.1',
+    otaVersionCode: 5,
     updateAvailable: false,
     apkUpgradeRequired: false,
   };

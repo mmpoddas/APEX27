@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AppState,
   ChitItem,
@@ -42,11 +42,29 @@ import { CoachView } from './views/CoachView';
 export function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const tabHistoryRef = useRef<TabId[]>(['dashboard']);
   const [chitOpen, setChitOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [otaPopupOpen, setOtaPopupOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone?: 'info' | 'warn' } | null>(null);
   const [otaStatus, setOtaStatus] = useState<OtaStatus>(() => getAppInfo());
+
+  const navigateTab = useCallback((next: TabId) => {
+    setActiveTab((curr) => {
+      if (curr === next) return curr;
+      const stack = tabHistoryRef.current;
+      if (next === 'dashboard') {
+        tabHistoryRef.current = ['dashboard'];
+      } else {
+        const last = stack[stack.length - 1];
+        if (last !== next) {
+          tabHistoryRef.current = [...stack.slice(-9), next];
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      return next;
+    });
+  }, []);
 
   const showToast = useCallback((text: string, tone: 'info' | 'warn' = 'info') => {
     setToast({ text, tone });
@@ -105,6 +123,49 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showToast]);
 
+  // Native Android Back Button handler:
+  // Modals / Settings sub-pages -> Tab history stack -> Home -> Exit App!
+  useEffect(() => {
+    window.__apexHandleBack = () => {
+      if (otaPopupOpen) {
+        if (!otaStatus.downloading) setOtaPopupOpen(false);
+        return true;
+      }
+      if (settingsOpen) {
+        if (window.__apexSettingsBack && window.__apexSettingsBack()) {
+          return true;
+        }
+        setSettingsOpen(false);
+        return true;
+      }
+      if (chitOpen) {
+        setChitOpen(false);
+        return true;
+      }
+      const stack = tabHistoryRef.current;
+      if (stack.length > 1) {
+        stack.pop();
+        const prevTab = stack[stack.length - 1] || 'dashboard';
+        hapticTick();
+        setActiveTab(prevTab);
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        return true;
+      }
+      if (activeTab !== 'dashboard') {
+        tabHistoryRef.current = ['dashboard'];
+        hapticTick();
+        setActiveTab('dashboard');
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        return true;
+      }
+      // Already on Home with no modals open -> exit app cleanly
+      return false;
+    };
+    return () => {
+      delete window.__apexHandleBack;
+    };
+  }, [otaPopupOpen, otaStatus.downloading, settingsOpen, chitOpen, activeTab]);
+
   // Keyboard shortcuts on desktop
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -117,11 +178,11 @@ export function App() {
         return;
       }
       if (typing) return;
-      if (e.key === '1') setActiveTab('dashboard');
-      else if (e.key === '2') setActiveTab('syllabus');
-      else if (e.key === '3') setActiveTab('focus');
-      else if (e.key === '4') setActiveTab('vault');
-      else if (e.key === '5') setActiveTab('coach');
+      if (e.key === '1') navigateTab('dashboard');
+      else if (e.key === '2') navigateTab('syllabus');
+      else if (e.key === '3') navigateTab('focus');
+      else if (e.key === '4') navigateTab('vault');
+      else if (e.key === '5') navigateTab('coach');
       else if (e.key.toLowerCase() === 'c') setChitOpen(true);
       else if (e.key.toLowerCase() === 'l') {
         setState((prev) =>
@@ -131,7 +192,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [navigateTab]);
 
   const handleRestoreFromJsonText = async (json: string) => {
     try {
@@ -224,7 +285,7 @@ export function App() {
       activeTab={activeTab}
       onTabChange={(tab) => {
         hapticTick();
-        setActiveTab(tab);
+        navigateTab(tab);
       }}
       language={state.settings.language}
       onToggleLanguage={() =>

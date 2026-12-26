@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Download,
@@ -54,6 +54,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const lang = settings.language;
+
+  useEffect(() => {
+    if (!open) return;
+    window.__apexSettingsBack = () => {
+      if (section !== 'menu') {
+        setSection('menu');
+        setConfirmReset(false);
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete window.__apexSettingsBack;
+    };
+  }, [open, section]);
 
   if (!open) return null;
 

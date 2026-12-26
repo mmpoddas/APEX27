@@ -127,14 +127,15 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.WHITE)
         }
 
-        // Native-feeling WebView: NO text selection popup, NO scrollbars, NO bounce glow, hardware accel
+        // Native-feeling WebView: smooth GPU scrolling, NO text selection popup, NO scrollbars
         webView = WebView(this).apply {
             setBackgroundColor(Color.parseColor("#F7F9FC"))
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
-            overScrollMode = View.OVER_SCROLL_NEVER
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
-            isLongClickable = false
+            isNestedScrollingEnabled = true
+            isFocusable = true
+            isFocusableInTouchMode = true
             setOnLongClickListener { true }
             isHapticFeedbackEnabled = true
 
@@ -192,7 +193,11 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) webView.goBack() else finish()
+                webView.evaluateJavascript("window.__apexHandleBack ? window.__apexHandleBack() : false") { res ->
+                    if (res != "true") {
+                        finish()
+                    }
+                }
             }
         })
 

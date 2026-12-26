@@ -265,24 +265,24 @@ class OtaUpdateManager(private val context: Context) {
 
         return try {
             var currentUrl = urlStr
-            var conn: HttpURLConnection? = null
+            var conn: HttpURLConnection
             repeat(5) {
                 conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = true
                     connectTimeout = 15000
                     readTimeout = 45000
                 }
-                val code = conn!!.responseCode
+                val code = conn.responseCode
                 if (code in 301..308) {
-                    currentUrl = conn!!.getHeaderField("Location") ?: return null
-                    conn!!.disconnect()
+                    currentUrl = conn.getHeaderField("Location") ?: return null
+                    conn.disconnect()
                 } else {
                     if (code !in 200..299) {
-                        conn!!.disconnect()
+                        conn.disconnect()
                         return null
                     }
-                    val total = conn!!.contentLength.coerceAtLeast(1)
-                    conn!!.inputStream.use { input ->
+                    val total = conn.contentLength.coerceAtLeast(1)
+                    conn.inputStream.use { input ->
                         FileOutputStream(outApk).use { output ->
                             val buf = ByteArray(16384)
                             var downloaded = 0L
@@ -295,7 +295,7 @@ class OtaUpdateManager(private val context: Context) {
                             }
                         }
                     }
-                    conn!!.disconnect()
+                    conn.disconnect()
                     onProgress(100)
                     return outApk
                 }

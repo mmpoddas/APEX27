@@ -125,7 +125,7 @@ export const Layout: React.FC<LayoutProps> = ({
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
         {/* Clean Mobile Header matching screenshots */}
-        <header className="lg:hidden sticky top-0 z-20 pt-safe bg-white/90 backdrop-blur-md border-b border-slate-100">
+        <header className="lg:hidden fixed top-0 inset-x-0 z-20 pt-safe bg-white/95 backdrop-blur-md border-b border-slate-100">
           <div className="px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-3 min-w-0">
               <img
@@ -171,7 +171,7 @@ export const Layout: React.FC<LayoutProps> = ({
         </header>
 
         {/* Active View */}
-        <main className="flex-1 w-full max-w-4xl mx-auto px-4 pt-4 pb-28 lg:pb-10">
+        <main className="flex-1 w-full max-w-4xl mx-auto px-4 pt-20 lg:pt-5 pb-28 lg:pb-10">
           <div key={activeTab} className="view-enter">
             {children}
           </div>
