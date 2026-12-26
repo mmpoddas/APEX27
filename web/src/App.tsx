@@ -422,6 +422,8 @@ export function App() {
           onUpdateClassPapers={(classPapers) => setState((p) => (p ? { ...p, classPapers } : p))}
           onUpdateBlueprint={(blueprint) => setState((p) => (p ? { ...p, blueprint } : p))}
           onUpdateMistakes={(mistakes) => setState((p) => (p ? { ...p, mistakes } : p))}
+          onUpdateQuestionTracker={(questionTracker) => setState((p) => (p ? { ...p, questionTracker } : p))}
+          onUpdateDiceHistory={(diceHistory) => setState((p) => (p ? { ...p, diceHistory } : p))}
           onShowToast={showToast}
         />
       )}

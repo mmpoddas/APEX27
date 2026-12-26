@@ -130,6 +130,11 @@ export function mergeStateWithDefaults(saved: Partial<AppState>): AppState {
           physics: { ...base.blueprint.physics, ...(saved.blueprint.physics || {}) },
         }
       : base.blueprint,
+    questionTracker:
+      saved.questionTracker && typeof saved.questionTracker === 'object'
+        ? saved.questionTracker
+        : {},
+    diceHistory: Array.isArray(saved.diceHistory) ? saved.diceHistory : [],
     coachHistory: Array.isArray(saved.coachHistory) && saved.coachHistory.length > 0
       ? saved.coachHistory
       : base.coachHistory,

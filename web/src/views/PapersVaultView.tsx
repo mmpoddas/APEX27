@@ -21,6 +21,7 @@ import {
 import type {
   AppState,
   ClassPaperScore,
+  DiceRollRecord,
   MarksBlueprint,
   MistakeItem,
   PastPaperRecord,
@@ -29,6 +30,7 @@ import type {
 import { SUBJECT_META } from '../i18n';
 import { getMistakeImage, saveMistakeImage, todayISO, uid } from '../db';
 import { MathText } from '../components/MathText';
+import { QuestionTrackerView } from '../components/QuestionTrackerView';
 
 interface PapersVaultViewProps {
   state: AppState;
@@ -36,6 +38,8 @@ interface PapersVaultViewProps {
   onUpdateClassPapers: (list: ClassPaperScore[]) => void;
   onUpdateBlueprint: (bp: MarksBlueprint) => void;
   onUpdateMistakes: (list: MistakeItem[]) => void;
+  onUpdateQuestionTracker: (tracker: Record<string, number>) => void;
+  onUpdateDiceHistory: (history: DiceRollRecord[]) => void;
   onShowToast: (msg: string, tone?: 'info' | 'warn') => void;
 }
 
@@ -53,12 +57,14 @@ export const PapersVaultView: React.FC<PapersVaultViewProps> = ({
   onUpdateClassPapers,
   onUpdateBlueprint,
   onUpdateMistakes,
+  onUpdateQuestionTracker,
+  onUpdateDiceHistory,
   onShowToast,
 }) => {
   const { settings, pastPapers, classPapers, blueprint, mistakes } = state;
   const lang = settings.language;
 
-  const [subView, setSubView] = useState<'matrix' | 'simulator' | 'vault'>('matrix');
+  const [subView, setSubView] = useState<'qtracker' | 'matrix' | 'simulator' | 'vault'>('qtracker');
   const [paperSub, setPaperSub] = useState<Subject>('physics');
   const [simSub, setSimSub] = useState<Subject>('chemistry');
 
@@ -169,21 +175,24 @@ export const PapersVaultView: React.FC<PapersVaultViewProps> = ({
           {lang === 'en' ? 'Papers & Vault' : 'ප්‍රශ්න පත්‍ර හා Vault'}
         </h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          2015–2024 Past Papers • Marks Blueprint • Mistake Vault
+          {lang === 'en'
+            ? '2010–2026 Q-Tracker & Dice • Years • Simulator • Vault'
+            : '2010–2026 ප්‍රශ්න හා දාදු කැටය • Years • Sim • Vault'}
         </p>
       </div>
 
-      {/* Segmented Control */}
-      <div className="p-1 rounded-2xl bg-[#EEF2F7] grid grid-cols-3 gap-1">
+      {/* Segmented Control (4 crisp single-line pills) */}
+      <div className="p-1 rounded-2xl bg-[#EEF2F7] grid grid-cols-4 gap-1">
         {([
-          ['matrix', 'Past Papers'],
-          ['simulator', 'A-Grade Sim'],
+          ['qtracker', lang === 'en' ? 'Q-Dice' : 'දාදු/Q'],
+          ['matrix', lang === 'en' ? 'Years' : 'අවුරුදු'],
+          ['simulator', 'Sim'],
           ['vault', `Vault (${mistakes.filter((m) => m.correctStreak < 2).length})`],
         ] as const).map(([key, label]) => (
           <button
             key={key}
             onClick={() => setSubView(key)}
-            className={`py-2.5 rounded-xl text-xs font-bold transition-all ${
+            className={`py-2.5 px-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all ${
               subView === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
             }`}
           >
@@ -191,6 +200,29 @@ export const PapersVaultView: React.FC<PapersVaultViewProps> = ({
           </button>
         ))}
       </div>
+
+      {/* 0. QUESTION-BY-QUESTION TRACKER (2010–2026) + RANDOM DICE ROLLER */}
+      {subView === 'qtracker' && (
+        <QuestionTrackerView
+          language={lang}
+          questionTracker={state.questionTracker || {}}
+          diceHistory={state.diceHistory || []}
+          onUpdateTracker={onUpdateQuestionTracker}
+          onUpdateDiceHistory={onUpdateDiceHistory}
+          onSendToVault={(sub, refLabel) => {
+            setMSub(sub);
+            setMRef(refLabel);
+            setMKind('mcq');
+            setSubView('vault');
+            onShowToast(
+              lang === 'en'
+                ? `Pre-filled "${refLabel}" in Mistake Vault!`
+                : `"${refLabel}" Vault එකට දැම්මා — විස්තර ලියලා Save කරන්න!`,
+            );
+          }}
+          onShowToast={onShowToast}
+        />
+      )}
 
       {/* 1. PAST PAPERS MATRIX */}
       {subView === 'matrix' && (

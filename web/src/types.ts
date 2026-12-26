@@ -237,6 +237,18 @@ export interface DailyPlanState {
   deskReady: boolean;
 }
 
+export type QuestionPart = 'mcq' | 'struct' | 'essay' | 'pureA' | 'pureB' | 'appA' | 'appB';
+
+export interface DiceRollRecord {
+  id: string;
+  key: string; // `${subject}_${year}_${part}_${num}`
+  subject: Subject;
+  year: number;
+  part: QuestionPart;
+  num: number;
+  rolledAt: string;
+}
+
 export interface AppState {
   version: number;
   updatedAt: string;
@@ -252,6 +264,8 @@ export interface AppState {
   distractions: DistractionRule[];
   blueprint: MarksBlueprint;
   coachHistory: CoachMessage[];
+  questionTracker: Record<string, number>; // key -> completion count (0, 1, 2, 3...)
+  diceHistory: DiceRollRecord[];
   activeTimerState?: {
     mode: 'deep' | 'medium' | 'light' | 'nap';
     label: string;

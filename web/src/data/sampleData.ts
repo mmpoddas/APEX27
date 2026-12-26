@@ -110,6 +110,8 @@ export function createFreshState(keepApiKey = ''): AppState {
     },
     distractions: DEFAULT_DISTRACTIONS.map((d) => ({ ...d })),
     blueprint: JSON.parse(JSON.stringify(DEFAULT_BLUEPRINT)) as MarksBlueprint,
+    questionTracker: {},
+    diceHistory: [],
     coachHistory: [
       {
         id: 'welcome-1',
