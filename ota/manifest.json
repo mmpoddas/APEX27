@@ -2,13 +2,13 @@
   "otaVersion": "1.2.0",
   "otaVersionCode": 14,
   "minApkVersionCode": 5,
-  "latestApkVersionCode": 5,
-  "latestApkVersionName": "3.1.0",
+  "latestApkVersionCode": 6,
+  "latestApkVersionName": "3.2.1",
   "bundleUrl": "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip",
   "sha256": "f23a7821dcd2b7ce0a7e3b3408dc358ee2c5f5d2585d1cab87c9afe07c76f56e",
   "sizeBytes": 1313619,
-  "publishedAt": "2026-12-26T16:23:53.443Z",
-  "releaseNotes": "UI v1.2.0: Smooth Back/Forward slide animations, real Lottie loading screen, and redesigned shimmer UI Update popup with pulsing halo & completion bounce!",
-  "apkDirectUrl": "https://github.com/mmpoddas/APEX27/releases/download/v3.1.0/APEX27-v3.1.0-release.apk",
+  "publishedAt": "2026-12-26T16:49:10.000Z",
+  "releaseNotes": "App v3.2.1: Crisp monochrome APEX 27 vector status bar & notification panel icon (Royal Blue accent) + includes all UI v1.2.0 smooth animations & Lottie loader!",
+  "apkDirectUrl": "https://github.com/mmpoddas/APEX27/releases/download/v3.2.1/APEX27-v3.2.1-release.apk",
   "apkDownloadUrl": "https://github.com/mmpoddas/APEX27/releases/latest"
 }
