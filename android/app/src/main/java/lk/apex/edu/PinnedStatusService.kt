@@ -194,7 +194,8 @@ class PinnedStatusService : Service() {
             )
 
             return NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_apex27)
+                .setColor(ContextCompat.getColor(context, R.color.primary_blue))
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
