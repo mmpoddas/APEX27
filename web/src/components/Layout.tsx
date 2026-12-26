@@ -24,6 +24,7 @@ interface LayoutProps {
   dueRecallCount: number;
   otaStatus: OtaStatus;
   onOpenOtaPopup: () => void;
+  navDir?: 'forward' | 'back';
   children: React.ReactNode;
 }
 
@@ -50,6 +51,7 @@ export const Layout: React.FC<LayoutProps> = ({
   dueRecallCount,
   otaStatus,
   onOpenOtaPopup,
+  navDir = 'forward',
   children,
 }) => {
   return (
@@ -124,8 +126,8 @@ export const Layout: React.FC<LayoutProps> = ({
             </button>
           </div>
           <div className="px-1 text-[10px] text-slate-400 flex items-center justify-between">
-            <span>v{otaStatus.otaVersion}</span>
-            <span className="text-emerald-600 font-medium">● Offline Ready</span>
+            <span>App v{otaStatus.apkVersionName} • UI v{otaStatus.otaVersion}</span>
+            <span className="text-emerald-600 font-medium">● Offline</span>
           </div>
         </div>
       </aside>
@@ -187,7 +189,10 @@ export const Layout: React.FC<LayoutProps> = ({
 
         {/* Active View — safe top padding clears fixed header on every phone & notch */}
         <main className="flex-1 w-full max-w-4xl mx-auto px-4 apex-main-pad pb-28 lg:pb-10">
-          <div key={activeTab} className="view-enter">
+          <div
+            key={activeTab}
+            className={navDir === 'back' ? 'view-enter-back' : 'view-enter-forward'}
+          >
             {children}
           </div>
         </main>

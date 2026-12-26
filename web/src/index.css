@@ -177,18 +177,129 @@ input[type='range'].apex-slider::-webkit-slider-thumb {
   @apply apex-btn;
 }
 
-/* Gentle view transition */
+/* Smooth directional page & back-navigation transitions */
 @keyframes fadeSlideUp {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
+@keyframes slideInRight {
+  from { opacity: 0; transform: translate3d(26px, 0, 0) scale(0.992); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translate3d(-26px, 0, 0) scale(0.992); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
 .view-enter {
-  animation: fadeSlideUp 0.18s ease-out;
+  animation: fadeSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.view-enter-forward {
+  animation: slideInRight 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+.view-enter-back {
+  animation: slideInLeft 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Modal backdrop & dialog spring animations */
+@keyframes backdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.backdrop-enter {
+  animation: backdropFade 0.2s ease-out both;
 }
 @keyframes modalPop {
-  from { opacity: 0; transform: scale(0.95) translateY(8px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
+  0% { opacity: 0; transform: scale(0.92) translate3d(0, 14px, 0); }
+  65% { opacity: 1; transform: scale(1.012) translate3d(0, -1px, 0); }
+  100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
 }
 .modal-pop {
-  animation: modalPop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: modalPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* Mobile bottom-sheet spring slide-up */
+@keyframes sheetSlideUp {
+  from { opacity: 0.4; transform: translate3d(0, 40px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (max-width: 639px) {
+  .sheet-enter {
+    animation: sheetSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* Attractive Lottie halo glow & animated UI Update shimmer progress bar */
+@keyframes lottieHaloPulse {
+  0%, 100% { transform: scale(0.94); opacity: 0.55; }
+  50% { transform: scale(1.09); opacity: 0.95; }
+}
+.lottie-halo {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.22) 0%, rgba(56, 189, 248, 0.14) 45%, rgba(255, 255, 255, 0) 72%);
+  animation: lottieHaloPulse 2.6s ease-in-out infinite;
+}
+.lottie-halo-active {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.36) 0%, rgba(56, 189, 248, 0.22) 45%, rgba(99, 102, 241, 0) 74%);
+  animation: lottieHaloPulse 1.3s ease-in-out infinite;
+}
+
+@keyframes apexGradientFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes apexShimmerSweep {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
+}
+.ota-shimmer-bar {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, #2563EB, #0EA5E9, #6366F1, #2563EB);
+  background-size: 240% 100%;
+  animation: apexGradientFlow 2.4s ease infinite;
+}
+.ota-shimmer-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.55) 50%, rgba(255, 255, 255, 0) 100%);
+  animation: apexShimmerSweep 1.35s ease-in-out infinite;
+}
+
+@keyframes checkCelebrate {
+  0% { transform: scale(0.45) rotate(-14deg); opacity: 0; }
+  55% { transform: scale(1.14) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.ota-check-bounce {
+  animation: checkCelebrate 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes apexTextFade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ota-status-fade {
+  animation: apexTextFade 0.28s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-enter,
+  .view-enter-forward,
+  .view-enter-back,
+  .backdrop-enter,
+  .modal-pop,
+  .sheet-enter,
+  .lottie-halo,
+  .lottie-halo-active,
+  .ota-shimmer-bar,
+  .ota-shimmer-bar::after,
+  .ota-check-bounce,
+  .ota-status-fade {
+    animation: none !important;
+  }
+}
+

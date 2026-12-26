@@ -41,15 +41,25 @@ import { UserGuideModal } from './components/UserGuideModal';
 import { UrgencyWakeupModal } from './components/UrgencyWakeupModal';
 import { TeacherPlaybookModal } from './components/TeacherPlaybookModal';
 import { Toast } from './components/Toast';
+import { LottieAnim } from './components/LottieAnim';
 import { DashboardView } from './views/DashboardView';
 import { SyllabusView } from './views/SyllabusView';
 import { FocusView } from './views/FocusView';
 import { PapersVaultView } from './views/PapersVaultView';
 import { DailyPlanView } from './views/DailyPlanView';
 
+const TAB_ORDER: Record<TabId, number> = {
+  dashboard: 0,
+  syllabus: 1,
+  focus: 2,
+  vault: 3,
+  plan: 4,
+};
+
 export function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const [navDir, setNavDir] = useState<'forward' | 'back'>('forward');
   const tabHistoryRef = useRef<TabId[]>(['dashboard']);
   const [chitOpen, setChitOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -64,6 +74,7 @@ export function App() {
   const navigateTab = useCallback((next: TabId) => {
     setActiveTab((curr) => {
       if (curr === next) return curr;
+      setNavDir(TAB_ORDER[next] < TAB_ORDER[curr] ? 'back' : 'forward');
       const stack = tabHistoryRef.current;
       if (next === 'dashboard') {
         tabHistoryRef.current = ['dashboard'];
@@ -226,6 +237,7 @@ export function App() {
         stack.pop();
         const prevTab = stack[stack.length - 1] || 'dashboard';
         hapticTick();
+        setNavDir('back');
         setActiveTab(prevTab);
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
         return true;
@@ -233,6 +245,7 @@ export function App() {
       if (activeTab !== 'dashboard') {
         tabHistoryRef.current = ['dashboard'];
         hapticTick();
+        setNavDir('back');
         setActiveTab('dashboard');
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
         return true;
@@ -351,9 +364,17 @@ export function App() {
 
   if (!state) {
     return (
-      <div className="min-h-screen bg-[#F7F9FC] flex flex-col items-center justify-center gap-3">
-        <img src="./apex-icon.jpg" alt="APEX 27" className="w-16 h-16 rounded-full shadow-md" />
-        <p className="text-sm font-bold text-[#2563EB] animate-pulse">APEX 27</p>
+      <div className="min-h-screen apex-wave-bg flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <div className="relative w-36 h-36 flex items-center justify-center">
+          <div className="absolute inset-0 rounded-full lottie-halo-active" />
+          <LottieAnim path="./apex27_loading.json" className="relative w-32 h-32" speed={1.15} />
+        </div>
+        <div className="space-y-1">
+          <p className="text-lg font-extrabold tracking-tight text-slate-900">APEX 27</p>
+          <p className="text-xs font-semibold text-[#2563EB] animate-pulse">
+            Loading your mission…
+          </p>
+        </div>
       </div>
     );
   }
@@ -363,6 +384,7 @@ export function App() {
   return (
     <Layout
       activeTab={activeTab}
+      navDir={navDir}
       onTabChange={(tab) => {
         hapticTick();
         navigateTab(tab);

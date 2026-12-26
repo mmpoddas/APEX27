@@ -1,14 +1,14 @@
 {
-  "otaVersion": "1.1.1",
-  "otaVersionCode": 13,
+  "otaVersion": "1.2.0",
+  "otaVersionCode": 14,
   "minApkVersionCode": 5,
   "latestApkVersionCode": 5,
   "latestApkVersionName": "3.1.0",
   "bundleUrl": "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip",
-  "sha256": "69696edb7523d2f13e3b5cccb620ab36599afa00861f3ba6538bc3a8e7d5dc83",
-  "sizeBytes": 1260131,
-  "publishedAt": "2026-12-26T16:01:30.889Z",
-  "releaseNotes": "UI v1.1.1: Separate App Version (v3.1.0 APK) and live UI Version (v1.1.1) inside Settings → App Updates!",
+  "sha256": "f23a7821dcd2b7ce0a7e3b3408dc358ee2c5f5d2585d1cab87c9afe07c76f56e",
+  "sizeBytes": 1313619,
+  "publishedAt": "2026-12-26T16:23:53.443Z",
+  "releaseNotes": "UI v1.2.0: Smooth Back/Forward slide animations, real Lottie loading screen, and redesigned shimmer UI Update popup with pulsing halo & completion bounce!",
   "apkDirectUrl": "https://github.com/mmpoddas/APEX27/releases/download/v3.1.0/APEX27-v3.1.0-release.apk",
   "apkDownloadUrl": "https://github.com/mmpoddas/APEX27/releases/latest"
 }

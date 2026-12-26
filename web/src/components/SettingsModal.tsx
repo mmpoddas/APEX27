@@ -86,14 +86,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-sm">
-      <div className="modal-pop w-full sm:max-w-md max-h-[90vh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
+    <div className="backdrop-enter fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-sm">
+      <div className="modal-pop sheet-enter w-full sm:max-w-md max-h-[90vh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
             {section !== 'menu' && (
               <button
                 onClick={() => setSection('menu')}
-                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-600"
+                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-600 transition-colors"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -110,12 +110,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       : lang === 'en' ? 'Storage & Backup' : 'ගබඩාව හා Backup'}
             </h2>
           </div>
-          <button onClick={closeAll} className="p-2 rounded-full hover:bg-slate-100 text-slate-500">
+          <button onClick={closeAll} className="p-2 rounded-full hover:bg-slate-100 text-slate-500 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5">
+          <div
+            key={section}
+            className={section === 'menu' ? 'view-enter-back' : 'view-enter-forward'}
+          >
           {section === 'menu' && (
             <div className="divide-y divide-slate-100">
               <MenuRow
@@ -214,11 +218,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               )}
 
               {otaStatus.downloading && (
-                <div className="space-y-1.5">
-                  <div className="h-2.5 rounded-full bg-blue-100 overflow-hidden">
+                <div className="space-y-1.5 rounded-2xl bg-slate-50 border border-blue-100 p-3">
+                  <div className="flex items-center justify-between text-[11px] font-bold">
+                    <span className="text-slate-600">
+                      {lang === 'en' ? 'Updating UI…' : 'යාවත්කාලීන වෙමින්…'}
+                    </span>
+                    <span className="text-[#2563EB] tabular-nums">
+                      {Math.max(0, Math.min(100, otaStatus.downloadProgress ?? 0))}%
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
                     <div
-                      className="h-full bg-blue-600 rounded-full transition-all duration-200"
-                      style={{ width: `${Math.max(8, otaStatus.downloadProgress ?? 0)}%` }}
+                      className="h-full ota-shimmer-bar rounded-full transition-all duration-300 ease-out"
+                      style={{ width: `${Math.max(10, otaStatus.downloadProgress ?? 0)}%` }}
                     />
                   </div>
                 </div>
@@ -434,6 +446,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
           )}
+          </div>
         </div>
       </div>
     </div>
