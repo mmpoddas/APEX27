@@ -247,6 +247,9 @@ export interface DiceRollRecord {
   part: QuestionPart;
   num: number;
   rolledAt: string;
+  elapsedSec?: number;
+  targetSec?: number;
+  onTime?: boolean;
 }
 
 export interface AppState {

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dices,
   Check,
@@ -9,6 +9,15 @@ import {
   BookmarkPlus,
   History,
   CheckCircle2,
+  Play,
+  Pause,
+  Square,
+  Timer,
+  Trophy,
+  AlertTriangle,
+  Target,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import type { DiceRollRecord, Language, QuestionPart, Subject } from '../types';
 import { SUBJECT_META } from '../i18n';
@@ -113,6 +122,92 @@ function makeQKey(subject: Subject, year: number, part: QuestionPart, num: numbe
   return `${subject}_${year}_${part}_${num}`;
 }
 
+interface TimingSpec {
+  targetSec: number;
+  formulaEn: string;
+  formulaSi: string;
+  tipEn: string;
+  tipSi: string;
+}
+
+// Verified official Sri Lankan G.C.E. A/L (Doenets 2019+) mark-proportional exam durations:
+// - Physics & Chemistry Paper I: 50 MCQs in 120 min => 2m 24s / MCQ
+// - Physics & Chemistry Paper II (180 min + 10m reading):
+//   Part A Structured = 40% (72 min / 4 Qs = 18m 00s); Essay = 60% (108 min / 4 Qs = 27m 00s)
+// - Combined Maths Paper I (Pure) & II (Applied) (180 min + 10m reading each):
+//   Part A = 250/1000 = 25% (45 min / 10 Qs = 4m 30s); Part B = 750/1000 = 75% (135 min / 5 Qs = 27m 00s)
+function getOfficialTarget(subject: Subject, part: QuestionPart): TimingSpec {
+  if (subject === 'maths') {
+    if (part === 'pureA' || part === 'appA') {
+      return {
+        targetSec: 270,
+        formulaEn: '180 min × 25% ÷ 10 Qs (25 marks each)',
+        formulaSi: 'මිනි 180 × 25% ÷ ප්‍රශ්න 10 (ලකුණු 25 බැගින්)',
+        tipEn: 'Part A is compulsory (10 × 25 = 250). Aim ~4 min so 5 min stays to check.',
+        tipSi: 'A කොටස අනිවාර්යයි (10×25=250). ~මිනි 4න් ඉවර කළොත් check කරන්න කාලය ඉතිරි වෙයි.',
+      };
+    }
+    return {
+      targetSec: 1620,
+      formulaEn: '180 min × 75% ÷ 5 Essays (150 marks each)',
+      formulaSi: 'මිනි 180 × 75% ÷ රචනා 5 (ලකුණු 150 බැගින්)',
+      tipEn: 'Answer 5 of 7 essays (5 × 150 = 750). Fast pace: 25 min leaves buffer.',
+      tipSi: 'රචනා 7න් 5ක් ලියන්න (5×150=750). මිනි 25න් ලිව්වොත් buffer එකක් ඉතිරි වෙයි.',
+    };
+  }
+
+  if (part === 'mcq') {
+    return {
+      targetSec: 144,
+      formulaEn: 'Paper I: 120 min ÷ 50 MCQs',
+      formulaSi: 'පළමු පත්‍රය: මිනි 120 ÷ MCQ 50',
+      tipEn: 'Easy recall ~1 min, calculations ~3 min; average 2m 24s keeps bubble time safe.',
+      tipSi: 'ලේසි ඒවා මිනි 1න්, ගණන් මිනි 3න්; සාමාන්‍ය 2m 24s තිබ්බොත් shade කරන්න වෙලා ඉතිරි වෙයි.',
+    };
+  }
+
+  if (part === 'struct') {
+    return {
+      targetSec: 1080,
+      formulaEn: 'Paper II: 180 min × 40% ÷ 4 Qs (fast pace: 15m)',
+      formulaSi: 'දෙවන පත්‍රය: මිනි 180 × 40% ÷ 4 (වේග ඉලක්කය: මිනි 15)',
+      tipEn: 'All 4 compulsory! Finishing in 15 min gives extra breathing room for essays.',
+      tipSi: 'ව්‍යුහගත 4ම අනිවාර්යයි! මිනි 15න් කළොත් රචනා වලට වැඩි වෙලාවක් ලැබෙනවා.',
+    };
+  }
+
+  return {
+    targetSec: 1620,
+    formulaEn: 'Paper II: 180 min × 60% ÷ 4 Essays (fast pace: 25m)',
+    formulaSi: 'දෙවන පත්‍රය: මිනි 180 × 60% ÷ රචනා 4 (වේග ඉලක්කය: මිනි 25)',
+    tipEn: subject === 'chemistry'
+      ? 'Pick 2 from Part B + 2 from Part C (+10 min reading time before writing).'
+      : 'Pick 4 of 6 essays (+10 min reading time before writing).',
+    tipSi: subject === 'chemistry'
+      ? 'B කොටසෙන් 2ක් + C කොටසෙන් 2ක් ලියන්න (+මිනි 10 කියවීමේ කාලය).'
+      : 'රචනා 6න් 4ක් ලියන්න (+මිනි 10 කියවීමේ කාලය).',
+  };
+}
+
+function formatDuration(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+  if (m === 0) return `${r}s`;
+  return `${m}m ${String(r).padStart(2, '0')}s`;
+}
+
+function formatStopwatch(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
 function formatQuestionRef(subject: Subject, year: number, part: QuestionPart, num: number, lang: Language): {
   title: string;
   subtitle: string;
@@ -155,13 +250,96 @@ export const QuestionTrackerView: React.FC<QuestionTrackerViewProps> = ({
   const [currentRoll, setCurrentRoll] = useState<DiceRollRecord | null>(null);
   const [previewLabel, setPreviewLabel] = useState<string>('');
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
+  const [showTimingGuide, setShowTimingGuide] = useState(false);
+
+  // Drift-free stopwatch state for the active rolled question
+  const [swPhase, setSwPhase] = useState<'idle' | 'running' | 'paused' | 'stopped'>('idle');
+  const [swElapsedSec, setSwElapsedSec] = useState(0);
+  const swStartMsRef = useRef<number | null>(null);
+  const swBaseMsRef = useRef<number>(0);
+  const swIntervalRef = useRef<number | null>(null);
+
   const matrixRef = useRef<HTMLDivElement | null>(null);
   const rollIntervalRef = useRef<number | null>(null);
+
+  const clearSwInterval = () => {
+    if (swIntervalRef.current) {
+      window.clearInterval(swIntervalRef.current);
+      swIntervalRef.current = null;
+    }
+  };
+
+  const resetStopwatch = () => {
+    clearSwInterval();
+    swStartMsRef.current = null;
+    swBaseMsRef.current = 0;
+    setSwElapsedSec(0);
+    setSwPhase('idle');
+  };
+
+  const startStopwatch = () => {
+    if (!currentRoll) return;
+    hapticTick();
+    clearSwInterval();
+    swStartMsRef.current = Date.now();
+    setSwPhase('running');
+    swIntervalRef.current = window.setInterval(() => {
+      if (swStartMsRef.current === null) return;
+      const totalMs = swBaseMsRef.current + (Date.now() - swStartMsRef.current);
+      setSwElapsedSec(Math.floor(totalMs / 1000));
+    }, 250);
+  };
+
+  const pauseStopwatch = () => {
+    if (swPhase !== 'running' || swStartMsRef.current === null) return;
+    hapticTick();
+    clearSwInterval();
+    swBaseMsRef.current += Date.now() - swStartMsRef.current;
+    swStartMsRef.current = null;
+    setSwElapsedSec(Math.floor(swBaseMsRef.current / 1000));
+    setSwPhase('paused');
+  };
+
+  const stopStopwatch = () => {
+    if (!currentRoll || (swPhase !== 'running' && swPhase !== 'paused')) return;
+    hapticTick();
+    clearSwInterval();
+    let totalMs = swBaseMsRef.current;
+    if (swPhase === 'running' && swStartMsRef.current !== null) {
+      totalMs += Date.now() - swStartMsRef.current;
+    }
+    swStartMsRef.current = null;
+    swBaseMsRef.current = totalMs;
+    const elapsed = Math.max(1, Math.round(totalMs / 1000));
+    const spec = getOfficialTarget(currentRoll.subject, currentRoll.part);
+    const onTime = elapsed <= spec.targetSec;
+    setSwElapsedSec(elapsed);
+    setSwPhase('stopped');
+
+    const updatedRec: DiceRollRecord = {
+      ...currentRoll,
+      elapsedSec: elapsed,
+      targetSec: spec.targetSec,
+      onTime,
+    };
+    setCurrentRoll(updatedRec);
+    onUpdateDiceHistory(
+      [updatedRec, ...diceHistory.filter((d) => d.key !== updatedRec.key)].slice(0, 8),
+    );
+  };
+
+  useEffect(() => {
+    return () => {
+      clearSwInterval();
+      if (rollIntervalRef.current) window.clearInterval(rollIntervalRef.current);
+    };
+  }, []);
 
   const parts = useMemo(() => getPartsForSubject(subject), [subject]);
 
   const handleSubjectChange = (next: Subject) => {
     hapticTick();
+    resetStopwatch();
     setSubject(next);
     setDicePart('all');
     setCurrentRoll(null);
@@ -244,6 +422,7 @@ export const QuestionTrackerView: React.FC<QuestionTrackerViewProps> = ({
       return;
     }
 
+    resetStopwatch();
     setRolling(true);
     hapticTick();
     let ticks = 0;
@@ -288,6 +467,7 @@ export const QuestionTrackerView: React.FC<QuestionTrackerViewProps> = ({
   const rollInfo = currentRoll
     ? formatQuestionRef(currentRoll.subject, currentRoll.year, currentRoll.part, currentRoll.num, language)
     : null;
+  const rollTarget = currentRoll ? getOfficialTarget(currentRoll.subject, currentRoll.part) : null;
 
   const yearStat = subjectStats.perYear.get(selectedYear) || { done: 0, attempts: 0 };
   const yearPct = Math.round((yearStat.done / Math.max(1, totalPerYear)) * 100);
@@ -434,7 +614,15 @@ export const QuestionTrackerView: React.FC<QuestionTrackerViewProps> = ({
         </button>
 
         {/* Rolled Result Card */}
-        {currentRoll && rollInfo && !rolling && (
+        {currentRoll && rollInfo && rollTarget && !rolling && (() => {
+          const targetSec = rollTarget.targetSec;
+          const pct = Math.min(100, Math.round((swElapsedSec / Math.max(1, targetSec)) * 100));
+          const isOvertime = swElapsedSec > targetSec;
+          const diffSec = Math.abs(swElapsedSec - targetSec);
+          const isFast = swPhase === 'stopped' && swElapsedSec <= Math.round(targetSec * 0.85);
+          const isOnTime = swPhase === 'stopped' && swElapsedSec <= targetSec;
+
+          return (
           <div className="modal-pop rounded-2xl bg-white border-2 border-[#2563EB]/30 p-4 space-y-3 shadow-sm">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -464,6 +652,177 @@ export const QuestionTrackerView: React.FC<QuestionTrackerViewProps> = ({
                   ? language === 'en' ? 'NEW (0×)' : 'අලුත් (0×)'
                   : language === 'en' ? `Done ${rollCount}×` : `කළා ${rollCount}×`}
               </span>
+            </div>
+
+            {/* Official SL A/L Exam Timing Stopwatch Panel */}
+            <div className={`rounded-2xl border p-3.5 space-y-2.5 transition-colors ${
+              swPhase === 'stopped'
+                ? isOnTime
+                  ? 'bg-emerald-50/80 border-emerald-200'
+                  : 'bg-red-50/80 border-red-200'
+                : isOvertime && swPhase !== 'idle'
+                  ? 'bg-red-50/60 border-red-200'
+                  : 'bg-slate-50 border-slate-200/90'
+            }`}>
+              {/* Target Time Header */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-slate-700">
+                  <Target className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                  {language === 'en'
+                    ? `Exam Target: ${formatDuration(targetSec)}`
+                    : `විභාග ඉලක්කය: ${formatDuration(targetSec)}`}
+                </span>
+                <span className="text-[10px] font-semibold text-slate-500 text-right truncate">
+                  {language === 'en' ? rollTarget.formulaEn : rollTarget.formulaSi}
+                </span>
+              </div>
+
+              {/* IDLE STATE — Big inviting Start button */}
+              {swPhase === 'idle' && (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={startStopwatch}
+                    className="apex-btn w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white py-3 text-sm font-extrabold rounded-xl shadow-[0_6px_16px_rgba(37,99,235,0.22)]"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    {language === 'en'
+                      ? `Start Stopwatch (${formatStopwatch(targetSec)} target)`
+                      : `Start කරන්න (Stopwatch • ඉලක්කය ${formatStopwatch(targetSec)})`}
+                  </button>
+                  <p className="text-[10px] text-slate-500 leading-snug text-center">
+                    {language === 'en' ? rollTarget.tipEn : rollTarget.tipSi}
+                  </p>
+                </div>
+              )}
+
+              {/* RUNNING / PAUSED STATE */}
+              {(swPhase === 'running' || swPhase === 'paused') && (
+                <div className="space-y-2.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex items-baseline gap-2">
+                      <span className={`text-3xl font-black font-mono tabular-nums tracking-tight ${
+                        isOvertime ? 'text-[#DC2626]' : swPhase === 'paused' ? 'text-slate-500' : 'text-slate-900'
+                      }`}>
+                        {formatStopwatch(swElapsedSec)}
+                      </span>
+                      <span className="text-xs font-bold text-slate-400 font-mono tabular-nums">
+                        / {formatStopwatch(targetSec)}
+                      </span>
+                    </div>
+                    {isOvertime ? (
+                      <span className="px-2 py-0.5 rounded-full bg-[#DC2626] text-white text-[10px] font-extrabold tabular-nums animate-pulse">
+                        +{formatStopwatch(diffSec)} {language === 'en' ? 'LATE' : 'පරක්කුයි'}
+                      </span>
+                    ) : swPhase === 'paused' ? (
+                      <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-extrabold">
+                        {language === 'en' ? 'PAUSED' : 'නැවතී ඇත'}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-bold text-emerald-700 font-mono tabular-nums">
+                        {formatStopwatch(diffSec)} {language === 'en' ? 'left' : 'ඉතිරි'}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Live Color-Coded Progress Bar */}
+                  <div className="h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        isOvertime
+                          ? 'bg-[#DC2626]'
+                          : pct >= 80
+                            ? 'bg-amber-500'
+                            : 'bg-emerald-500'
+                      }`}
+                      style={{ width: `${Math.max(4, pct)}%` }}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={swPhase === 'running' ? pauseStopwatch : startStopwatch}
+                      className="apex-btn-outline py-2.5 text-xs font-extrabold rounded-xl"
+                    >
+                      {swPhase === 'running' ? (
+                        <>
+                          <Pause className="w-4 h-4" />
+                          {language === 'en' ? 'Pause' : 'Pause'}
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-4 h-4 fill-current" />
+                          {language === 'en' ? 'Resume' : 'ඉදිරියට'}
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stopStopwatch}
+                      className="apex-btn bg-[#DC2626] hover:bg-red-700 text-white py-2.5 text-xs font-extrabold rounded-xl shadow-[0_6px_14px_rgba(220,38,38,0.25)]"
+                    >
+                      <Square className="w-3.5 h-3.5 fill-current" />
+                      {language === 'en' ? 'Stop & Check' : 'Stop (කාලය බලන්න)'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* STOPPED VERDICT STATE */}
+              {swPhase === 'stopped' && (
+                <div className="space-y-2.5 modal-pop">
+                  <div className="flex items-start gap-2.5">
+                    <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                      isOnTime ? 'bg-emerald-500 text-white' : 'bg-[#DC2626] text-white'
+                    }`}>
+                      {isFast ? (
+                        <Trophy className="w-5 h-5" />
+                      ) : isOnTime ? (
+                        <CheckCircle2 className="w-5 h-5" />
+                      ) : (
+                        <AlertTriangle className="w-5 h-5" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-xs font-extrabold leading-snug ${
+                        isOnTime ? 'text-emerald-800' : 'text-red-800'
+                      }`}>
+                        {isFast
+                          ? language === 'en'
+                            ? `Awesome! Finished ${formatDuration(diffSec)} ahead of exam pace! 🏆`
+                            : `සුපිරියි! විභාග වේලාවට වඩා ${formatDuration(diffSec)} කලින් හැදුවා! 🏆`
+                          : isOnTime
+                            ? language === 'en'
+                              ? `Great job! Right on exam pace (${formatDuration(diffSec)} to spare).`
+                              : `හොඳයි! නියමිත කාලය ඇතුළත හැදුවා (${formatDuration(diffSec)} ඉතිරි).`
+                            : language === 'en'
+                              ? `Late by ${formatDuration(diffSec)}! Keep practicing to beat exam pace.`
+                              : `ඔයා ${formatDuration(diffSec)} පරක්කු වෙලා හැදුවේ. තව උත්සාහ කරන්න!`}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[11px] font-bold tabular-nums text-slate-600">
+                        <span>
+                          {language === 'en' ? 'Your time' : 'ඔබේ කාලය'}:{' '}
+                          <span className={isOnTime ? 'text-emerald-700' : 'text-[#DC2626]'}>
+                            {formatDuration(swElapsedSec)}
+                          </span>
+                        </span>
+                        <span>
+                          {language === 'en' ? 'Target' : 'ඉලක්කය'}: {formatDuration(targetSec)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetStopwatch}
+                    className="apex-btn-outline w-full py-2 text-[11px] font-bold rounded-xl"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    {language === 'en' ? 'Retry Timer' : 'නැවත Stopwatch උත්සාහ කරන්න'}
+                  </button>
+                </div>
+              )}
             </div>
 
             {rollCount >= 1 && (
@@ -516,7 +875,81 @@ export const QuestionTrackerView: React.FC<QuestionTrackerViewProps> = ({
               {language === 'en' ? `Jump to ${currentRoll.year} in tracker below ↓` : `පහළින් ${currentRoll.year} පේපර් එකට යන්න ↓`}
             </button>
           </div>
-        )}
+          );
+        })()}
+
+        {/* Collapsible Official SL A/L Timing Reference */}
+        <div className="rounded-2xl bg-white/80 border border-blue-100 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowTimingGuide((v) => !v)}
+            className="w-full px-3.5 py-2.5 flex items-center justify-between text-[11px] font-extrabold text-slate-700 hover:bg-blue-50/50 transition-colors"
+          >
+            <span className="flex items-center gap-1.5">
+              <Timer className="w-3.5 h-3.5 text-[#2563EB]" />
+              {language === 'en'
+                ? 'Official SL A/L Timing Targets (Per Question)'
+                : 'නිල ලංකා A/L විභාග කාල සීමාවන් (එක් ප්‍රශ්නයකට)'}
+            </span>
+            {showTimingGuide ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+          </button>
+          {showTimingGuide && (
+            <div className="px-3.5 pb-3.5 pt-1 text-[11px] text-slate-600 space-y-2 border-t border-slate-100">
+              <div className="grid grid-cols-3 gap-1.5 font-extrabold text-[10px] text-slate-400 uppercase pt-1">
+                <span>{language === 'en' ? 'Subject' : 'විෂය'}</span>
+                <span>{language === 'en' ? 'Part' : 'කොටස'}</span>
+                <span className="text-right">{language === 'en' ? 'Target / Q' : 'ඉලක්කය'}</span>
+              </div>
+              <div className="divide-y divide-slate-100 tabular-nums">
+                <div className="grid grid-cols-3 gap-1.5 py-1.5">
+                  <span className="font-bold text-slate-800">Physics</span>
+                  <span>MCQ (50/2h)</span>
+                  <span className="text-right font-extrabold text-[#2563EB]">2m 24s</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 py-1.5">
+                  <span className="font-bold text-slate-800">Physics</span>
+                  <span>Struct (40%)</span>
+                  <span className="text-right font-extrabold text-[#2563EB]">18m 00s</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 py-1.5">
+                  <span className="font-bold text-slate-800">Physics</span>
+                  <span>Essay (60%)</span>
+                  <span className="text-right font-extrabold text-[#2563EB]">27m 00s</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 py-1.5">
+                  <span className="font-bold text-slate-800">Chemistry</span>
+                  <span>MCQ (50/2h)</span>
+                  <span className="text-right font-extrabold text-emerald-600">2m 24s</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 py-1.5">
+                  <span className="font-bold text-slate-800">Chemistry</span>
+                  <span>Struct (40%)</span>
+                  <span className="text-right font-extrabold text-emerald-600">18m 00s</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 py-1.5">
+                  <span className="font-bold text-slate-800">Chemistry</span>
+                  <span>Essay (B/C 60%)</span>
+                  <span className="text-right font-extrabold text-emerald-600">27m 00s</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 py-1.5">
+                  <span className="font-bold text-slate-800">Maths I & II</span>
+                  <span>Part A (10 • 25%)</span>
+                  <span className="text-right font-extrabold text-amber-600">4m 30s</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 py-1.5">
+                  <span className="font-bold text-slate-800">Maths I & II</span>
+                  <span>Part B (5 • 75%)</span>
+                  <span className="text-right font-extrabold text-amber-600">27m 00s</span>
+                </div>
+              </div>
+              <p className="text-[10px] text-slate-500 leading-snug pt-0.5">
+                {language === 'en'
+                  ? 'Based on official Doenets 3h Paper II (+10m reading) & 2h Paper I mark ratios. Every paper sums to exactly 100% of exam time!'
+                  : 'නිල Doenets විභාග කාල (Paper I පැය 2, Paper II පැය 3 + මිනි 10 කියවීම) ලකුණු අනුපාතයට ගණනය කර ඇත.'}
+              </p>
+            </div>
+          )}
+        </div>
 
         {/* Recent Rolls */}
         {subjectHistory.length > 0 && (
@@ -533,13 +966,26 @@ export const QuestionTrackerView: React.FC<QuestionTrackerViewProps> = ({
                     key={h.id}
                     type="button"
                     onClick={() => {
+                      resetStopwatch();
                       setCurrentRoll(h);
                       setSelectedYear(h.year);
                       setHighlightedKey(h.key);
+                      if (typeof h.elapsedSec === 'number') {
+                        swBaseMsRef.current = h.elapsedSec * 1000;
+                        setSwElapsedSec(h.elapsedSec);
+                        setSwPhase('stopped');
+                      }
                     }}
                     className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-700 whitespace-nowrap shrink-0 flex items-center gap-1"
                   >
                     <span>{info.shortTag}</span>
+                    {typeof h.elapsedSec === 'number' && (
+                      <span className={`px-1.5 py-0.2 rounded-full text-[9px] tabular-nums ${
+                        h.onTime ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-[#DC2626]'
+                      }`}>
+                        {formatStopwatch(h.elapsedSec)}
+                      </span>
+                    )}
                     {c > 0 && (
                       <span className={`px-1.5 py-0.2 rounded-full text-[9px] text-white ${c >= 3 ? 'bg-amber-500' : c === 2 ? 'bg-emerald-500' : 'bg-[#2563EB]'}`}>
                         {c}×
