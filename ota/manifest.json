@@ -2,13 +2,13 @@
   "otaVersion": "1.3.0",
   "otaVersionCode": 17,
   "minApkVersionCode": 5,
-  "latestApkVersionCode": 6,
-  "latestApkVersionName": "3.2.1",
+  "latestApkVersionCode": 7,
+  "latestApkVersionName": "3.3.0",
   "bundleUrl": "https://raw.githubusercontent.com/mmpoddas/APEX27/main/ota/bundle.zip",
   "sha256": "504e7c1c0d96762bfb0d9cf4295721275982e2fd8c400d5b15f3f1bf8f75ee8d",
   "sizeBytes": 1319937,
-  "publishedAt": "2026-12-27T08:49:47.745Z",
-  "releaseNotes": "UI v1.3.0: Persistent background Q-Dice Stopwatch & Focus Timer with floating live pill and native notification controls (requires App v3.3.0 for background notification!).",
-  "apkDirectUrl": "https://github.com/mmpoddas/APEX27/releases/download/v3.2.1/APEX27-v3.2.1-release.apk",
+  "publishedAt": "2026-12-27T08:53:10.000Z",
+  "releaseNotes": "App v3.3.0 / UI v1.3.0: Live background Q-Dice Stopwatch & Focus Timer in the top notification panel with Pause/Resume/Stop buttons! Keeps running across tabs, Back, and even after closing the app, plus a floating live mini-pill inside the app!",
+  "apkDirectUrl": "https://github.com/mmpoddas/APEX27/releases/download/v3.3.0/APEX27-v3.3.0-release.apk",
   "apkDownloadUrl": "https://github.com/mmpoddas/APEX27/releases/latest"
 }
