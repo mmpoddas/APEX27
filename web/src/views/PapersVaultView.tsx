@@ -19,6 +19,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import type {
+  ActiveStopwatchState,
   AppState,
   ClassPaperScore,
   DiceRollRecord,
@@ -34,6 +35,9 @@ import { QuestionTrackerView } from '../components/QuestionTrackerView';
 
 interface PapersVaultViewProps {
   state: AppState;
+  activeStopwatch: ActiveStopwatchState | null;
+  forceQTrackerTick: number;
+  onChangeStopwatch: (next: ActiveStopwatchState | null) => void;
   onUpdatePastPapers: (list: PastPaperRecord[]) => void;
   onUpdateClassPapers: (list: ClassPaperScore[]) => void;
   onUpdateBlueprint: (bp: MarksBlueprint) => void;
@@ -53,6 +57,9 @@ function predictGrade(pct: number): { grade: string; bg: string; color: string }
 
 export const PapersVaultView: React.FC<PapersVaultViewProps> = ({
   state,
+  activeStopwatch,
+  forceQTrackerTick,
+  onChangeStopwatch,
   onUpdatePastPapers,
   onUpdateClassPapers,
   onUpdateBlueprint,
@@ -65,6 +72,10 @@ export const PapersVaultView: React.FC<PapersVaultViewProps> = ({
   const lang = settings.language;
 
   const [subView, setSubView] = useState<'qtracker' | 'matrix' | 'simulator' | 'vault'>('qtracker');
+
+  useEffect(() => {
+    if (forceQTrackerTick > 0) setSubView('qtracker');
+  }, [forceQTrackerTick]);
   const [paperSub, setPaperSub] = useState<Subject>('physics');
   const [simSub, setSimSub] = useState<Subject>('chemistry');
 
@@ -207,6 +218,8 @@ export const PapersVaultView: React.FC<PapersVaultViewProps> = ({
           language={lang}
           questionTracker={state.questionTracker || {}}
           diceHistory={state.diceHistory || []}
+          activeStopwatch={activeStopwatch}
+          onChangeStopwatch={onChangeStopwatch}
           onUpdateTracker={onUpdateQuestionTracker}
           onUpdateDiceHistory={onUpdateDiceHistory}
           onSendToVault={(sub, refLabel) => {

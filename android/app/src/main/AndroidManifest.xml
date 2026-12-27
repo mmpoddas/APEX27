@@ -58,6 +58,16 @@
                 android:value="persistent_study_countdown_and_daily_progress_tracker" />
         </service>
 
+        <service
+            android:name=".LiveTimerService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="user_initiated_study_stopwatch_and_focus_countdown_timer" />
+        </service>
+
         <receiver
             android:name=".PinnedStatusReceiver"
             android:enabled="true"

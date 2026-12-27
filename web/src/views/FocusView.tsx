@@ -9,7 +9,7 @@ import {
   Calendar,
   AlertTriangle,
 } from 'lucide-react';
-import type { AppState, ChitItem, DailyStudyLog, Subject, SyllabusUnit } from '../types';
+import type { ActiveFocusTimerState, AppState, ChitItem, DailyStudyLog, Subject, SyllabusUnit } from '../types';
 import { SUBJECT_META } from '../i18n';
 import {
   cancelTimerAlarm,
@@ -23,6 +23,8 @@ import { MathText } from '../components/MathText';
 
 interface FocusViewProps {
   state: AppState;
+  activeFocusTimer: ActiveFocusTimerState | null;
+  onChangeFocusTimer: (next: ActiveFocusTimerState | null) => void;
   onUpdateUnit: (id: string, patch: Partial<SyllabusUnit>) => void;
   onUpdateTomorrowPrep: (prep: AppState['tomorrowPrep']) => void;
   onToggleChit: (id: string) => void;
@@ -48,6 +50,8 @@ function formatHMS(totalSec: number): string {
 
 export const FocusView: React.FC<FocusViewProps> = ({
   state,
+  activeFocusTimer,
+  onChangeFocusTimer,
   onUpdateUnit,
   onUpdateTomorrowPrep,
   onToggleChit,
@@ -58,9 +62,17 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const lang = settings.language;
   const today = todayISO();
 
-  const [mode, setMode] = useState<TimerMode>('deep');
-  const [secondsLeft, setSecondsLeft] = useState(PRESETS.deep.minutes * 60);
-  const [running, setRunning] = useState(false);
+  const mode: TimerMode = activeFocusTimer?.mode || 'deep';
+  const running = activeFocusTimer?.phase === 'running' && !!activeFocusTimer.endAtMs;
+  const computeRemaining = () => {
+    if (!activeFocusTimer) return PRESETS.deep.minutes * 60;
+    if (activeFocusTimer.phase === 'running' && activeFocusTimer.endAtMs) {
+      return Math.max(0, Math.round((activeFocusTimer.endAtMs - Date.now()) / 1000));
+    }
+    return Math.max(0, activeFocusTimer.remainingSec ?? activeFocusTimer.durationSec);
+  };
+
+  const [secondsLeft, setSecondsLeft] = useState<number>(() => computeRemaining());
   const [lockScreen, setLockScreen] = useState(false);
   const [subView, setSubView] = useState<'timer' | 'roadmap' | 'prep'>('timer');
   const [selectedWeek, setSelectedWeek] = useState(1);
@@ -69,7 +81,13 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const [newTaskSub, setNewTaskSub] = useState<Subject>('physics');
   const [newTaskHeavy, setNewTaskHeavy] = useState(true);
 
-  const endAtRef = useRef<number | null>(null);
+  const finishedRef = useRef(false);
+
+  useEffect(() => {
+    setSecondsLeft(computeRemaining());
+    if (activeFocusTimer?.phase === 'running') finishedRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeFocusTimer?.phase, activeFocusTimer?.endAtMs, activeFocusTimer?.remainingSec, activeFocusTimer?.mode]);
 
   useEffect(() => {
     setKeepScreenOn(running || lockScreen);
@@ -77,50 +95,94 @@ export const FocusView: React.FC<FocusViewProps> = ({
   }, [running, lockScreen]);
 
   useEffect(() => {
-    if (!running) return;
-    const iv = setInterval(() => {
-      if (!endAtRef.current) return;
-      const rem = Math.max(0, Math.round((endAtRef.current - Date.now()) / 1000));
+    if (!running || !activeFocusTimer?.endAtMs) return;
+    const endAt = activeFocusTimer.endAtMs;
+    const tick = () => {
+      const rem = Math.max(0, Math.round((endAt - Date.now()) / 1000));
       setSecondsLeft(rem);
-      if (rem === 0) {
-        setRunning(false);
-        endAtRef.current = null;
+      if (rem === 0 && !finishedRef.current) {
+        finishedRef.current = true;
         setLockScreen(false);
         playBlockStopBeep();
         vibrate(450);
+        onChangeFocusTimer({
+          mode,
+          label: PRESETS[mode].sub,
+          durationSec: PRESETS[mode].minutes * 60,
+          phase: 'idle',
+          endAtMs: null,
+          remainingSec: PRESETS[mode].minutes * 60,
+          updatedAtMs: Date.now(),
+        });
         onShowToast('BLOCK COMPLETE (00:00)! Stop and switch to your next block!', 'warn');
       }
-    }, 500);
-    return () => clearInterval(iv);
-  }, [running, onShowToast]);
+    };
+    tick();
+    const iv = window.setInterval(tick, 400);
+    return () => window.clearInterval(iv);
+  }, [running, activeFocusTimer?.endAtMs, mode, onChangeFocusTimer, onShowToast]);
 
   const selectMode = (m: TimerMode) => {
     cancelTimerAlarm(101);
-    setRunning(false);
-    endAtRef.current = null;
-    setMode(m);
-    setSecondsLeft(PRESETS[m].minutes * 60);
+    const dur = PRESETS[m].minutes * 60;
+    onChangeFocusTimer({
+      mode: m,
+      label: PRESETS[m].sub,
+      durationSec: dur,
+      phase: 'idle',
+      endAtMs: null,
+      remainingSec: dur,
+      updatedAtMs: Date.now(),
+    });
+    setSecondsLeft(dur);
   };
 
   const startTimer = () => {
-    const target = secondsLeft > 0 ? secondsLeft : PRESETS[mode].minutes * 60;
+    const dur = PRESETS[mode].minutes * 60;
+    const target = secondsLeft > 0 ? secondsLeft : dur;
+    const endAtMs = Date.now() + target * 1000;
+    finishedRef.current = false;
     setSecondsLeft(target);
-    endAtRef.current = Date.now() + target * 1000;
-    setRunning(true);
+    onChangeFocusTimer({
+      mode,
+      label: PRESETS[mode].sub,
+      durationSec: dur,
+      phase: 'running',
+      endAtMs,
+      remainingSec: target,
+      updatedAtMs: Date.now(),
+    });
     scheduleTimerAlarm(target, 'APEX 27 — Time Up!', `${PRESETS[mode].sub} finished.`, 101);
   };
 
   const pauseTimer = () => {
     cancelTimerAlarm(101);
-    endAtRef.current = null;
-    setRunning(false);
+    const rem = computeRemaining();
+    setSecondsLeft(rem);
+    onChangeFocusTimer({
+      mode,
+      label: PRESETS[mode].sub,
+      durationSec: PRESETS[mode].minutes * 60,
+      phase: 'paused',
+      endAtMs: null,
+      remainingSec: rem,
+      updatedAtMs: Date.now(),
+    });
   };
 
   const resetTimer = () => {
     cancelTimerAlarm(101);
-    endAtRef.current = null;
-    setRunning(false);
-    setSecondsLeft(PRESETS[mode].minutes * 60);
+    const dur = PRESETS[mode].minutes * 60;
+    setSecondsLeft(dur);
+    onChangeFocusTimer({
+      mode,
+      label: PRESETS[mode].sub,
+      durationSec: dur,
+      phase: 'idle',
+      endAtMs: null,
+      remainingSec: dur,
+      updatedAtMs: Date.now(),
+    });
   };
 
   const addQuickHourToday = () => {

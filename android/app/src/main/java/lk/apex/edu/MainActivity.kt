@@ -119,12 +119,20 @@ class MainActivity : AppCompatActivity() {
 
         AlarmReceiver.ensureChannel(this)
         PinnedStatusService.ensureChannel(this)
+        LiveTimerService.ensureChannel(this)
+        intent?.getStringExtra(LiveTimerService.EXTRA_OPEN_TAB)?.let { tab ->
+            LiveTimerService.setPendingOpenTab(this, tab)
+        }
+        LiveTimerService.onExternalStateChange = {
+            emitTimerSync()
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             PinnedStatusService.startOrRefresh(this, refreshFromDb = true)
+            LiveTimerService.restoreIfRunning(this)
         }
 
         otaManager = OtaUpdateManager(this)
@@ -410,7 +418,30 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun emitTimerSync() {
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript("window.__apexTimerSync && window.__apexTimerSync();", null)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(LiveTimerService.EXTRA_OPEN_TAB)?.let { tab ->
+            LiveTimerService.setPendingOpenTab(this, tab)
+            emitTimerSync()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        emitTimerSync()
+    }
+
     override fun onDestroy() {
+        LiveTimerService.onExternalStateChange = null
         ioExecutor.shutdownNow()
         super.onDestroy()
     }

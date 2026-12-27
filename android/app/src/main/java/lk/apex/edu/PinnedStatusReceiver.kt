@@ -16,10 +16,12 @@ class PinnedStatusReceiver : BroadcastReceiver() {
             Intent.ACTION_TIMEZONE_CHANGED,
             ACTION_MIDNIGHT -> {
                 PinnedStatusService.startOrRefresh(context, refreshFromDb = true)
+                LiveTimerService.restoreIfRunning(context)
             }
             ACTION_REPOST -> {
                 // Re-pin immediately if user swiped away on Android 14+ or app task was removed
                 PinnedStatusService.startOrRefresh(context, refreshFromDb = false)
+                LiveTimerService.restoreIfRunning(context)
             }
         }
     }

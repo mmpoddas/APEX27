@@ -19,7 +19,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
-import type { DiceRollRecord, Language, QuestionPart, Subject } from '../types';
+import type { ActiveStopwatchState, DiceRollRecord, Language, QuestionPart, Subject } from '../types';
 import { SUBJECT_META } from '../i18n';
 import { uid } from '../db';
 import { hapticTick } from '../bridge';
@@ -28,6 +28,8 @@ interface QuestionTrackerViewProps {
   language: Language;
   questionTracker: Record<string, number>;
   diceHistory: DiceRollRecord[];
+  activeStopwatch: ActiveStopwatchState | null;
+  onChangeStopwatch: (next: ActiveStopwatchState | null) => void;
   onUpdateTracker: (next: Record<string, number>) => void;
   onUpdateDiceHistory: (next: DiceRollRecord[]) => void;
   onSendToVault: (subject: Subject, refLabel: string) => void;
@@ -233,13 +235,15 @@ export const QuestionTrackerView: React.FC<QuestionTrackerViewProps> = ({
   language,
   questionTracker,
   diceHistory,
+  activeStopwatch,
+  onChangeStopwatch,
   onUpdateTracker,
   onUpdateDiceHistory,
   onSendToVault,
   onShowToast,
 }) => {
-  const [subject, setSubject] = useState<Subject>('physics');
-  const [selectedYear, setSelectedYear] = useState<number>(2010);
+  const [subject, setSubject] = useState<Subject>(() => activeStopwatch?.roll.subject || 'physics');
+  const [selectedYear, setSelectedYear] = useState<number>(() => activeStopwatch?.roll.year || 2010);
   const [tapMode, setTapMode] = useState<'add' | 'sub'>('add');
 
   // Dice filters & animation
@@ -247,103 +251,162 @@ export const QuestionTrackerView: React.FC<QuestionTrackerViewProps> = ({
   const [safeYearsOnly, setSafeYearsOnly] = useState(false); // true = 2010-2024
   const [allowRepeats, setAllowRepeats] = useState(true); // true = can roll already-done questions!
   const [rolling, setRolling] = useState(false);
-  const [currentRoll, setCurrentRoll] = useState<DiceRollRecord | null>(null);
+  const [currentRoll, setCurrentRoll] = useState<DiceRollRecord | null>(() => activeStopwatch?.roll || null);
   const [previewLabel, setPreviewLabel] = useState<string>('');
-  const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
+  const [highlightedKey, setHighlightedKey] = useState<string | null>(() => activeStopwatch?.roll.key || null);
   const [showTimingGuide, setShowTimingGuide] = useState(false);
 
-  // Drift-free stopwatch state for the active rolled question
-  const [swPhase, setSwPhase] = useState<'idle' | 'running' | 'paused' | 'stopped'>('idle');
-  const [swElapsedSec, setSwElapsedSec] = useState(0);
-  const swStartMsRef = useRef<number | null>(null);
-  const swBaseMsRef = useRef<number>(0);
-  const swIntervalRef = useRef<number | null>(null);
+  // Ticking re-render pulse strictly while active stopwatch is running
+  const [, setSwTick] = useState(0);
+  const recordedStopRef = useRef<string | null>(null);
 
   const matrixRef = useRef<HTMLDivElement | null>(null);
   const rollIntervalRef = useRef<number | null>(null);
 
-  const clearSwInterval = () => {
-    if (swIntervalRef.current) {
-      window.clearInterval(swIntervalRef.current);
-      swIntervalRef.current = null;
+  // Whether the persisted global stopwatch belongs to the currently visible rolled question
+  const swForCurrent =
+    activeStopwatch && currentRoll && activeStopwatch.roll.key === currentRoll.key
+      ? activeStopwatch
+      : null;
+
+  const swPhase: 'idle' | 'running' | 'paused' | 'stopped' = swForCurrent ? swForCurrent.phase : 'idle';
+
+  const computeSwMs = (sw: ActiveStopwatchState | null): number => {
+    if (!sw) return 0;
+    if (sw.phase === 'running' && sw.startedAtMs) {
+      return sw.accumulatedMs + Math.max(0, Date.now() - sw.startedAtMs);
     }
+    return sw.accumulatedMs;
   };
 
+  const swElapsedSec = swForCurrent ? Math.floor(computeSwMs(swForCurrent) / 1000) : 0;
+
+  // Keep UI aligned when notification actions change activeStopwatch externally
+  useEffect(() => {
+    if (!activeStopwatch) return;
+    if (activeStopwatch.phase === 'running' || activeStopwatch.phase === 'paused') {
+      if (!currentRoll) {
+        setCurrentRoll(activeStopwatch.roll);
+        setSubject(activeStopwatch.roll.subject);
+        setSelectedYear(activeStopwatch.roll.year);
+        setHighlightedKey(activeStopwatch.roll.key);
+      }
+    }
+    if (activeStopwatch.phase === 'stopped') {
+      const stopStamp = `${activeStopwatch.roll.key}_${activeStopwatch.updatedAtMs}`;
+      if (recordedStopRef.current !== stopStamp) {
+        recordedStopRef.current = stopStamp;
+        const elapsed = Math.max(1, Math.round(activeStopwatch.accumulatedMs / 1000));
+        const spec = getOfficialTarget(activeStopwatch.roll.subject, activeStopwatch.roll.part);
+        const updatedRec: DiceRollRecord = {
+          ...activeStopwatch.roll,
+          elapsedSec: elapsed,
+          targetSec: spec.targetSec,
+          onTime: elapsed <= spec.targetSec,
+        };
+        if (currentRoll?.key === updatedRec.key) {
+          setCurrentRoll(updatedRec);
+        }
+        onUpdateDiceHistory(
+          [updatedRec, ...diceHistory.filter((d) => d.key !== updatedRec.key)].slice(0, 8),
+        );
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeStopwatch?.phase, activeStopwatch?.updatedAtMs]);
+
+  useEffect(() => {
+    if (!activeStopwatch || activeStopwatch.phase !== 'running') return;
+    const iv = window.setInterval(() => setSwTick((t) => t + 1), 250);
+    return () => window.clearInterval(iv);
+  }, [activeStopwatch?.phase, activeStopwatch?.startedAtMs]);
+
+  useEffect(() => {
+    return () => {
+      if (rollIntervalRef.current) window.clearInterval(rollIntervalRef.current);
+    };
+  }, []);
+
   const resetStopwatch = () => {
-    clearSwInterval();
-    swStartMsRef.current = null;
-    swBaseMsRef.current = 0;
-    setSwElapsedSec(0);
-    setSwPhase('idle');
+    if (swForCurrent) {
+      onChangeStopwatch(null);
+    }
   };
 
   const startStopwatch = () => {
     if (!currentRoll) return;
     hapticTick();
-    clearSwInterval();
-    swStartMsRef.current = Date.now();
-    setSwPhase('running');
-    swIntervalRef.current = window.setInterval(() => {
-      if (swStartMsRef.current === null) return;
-      const totalMs = swBaseMsRef.current + (Date.now() - swStartMsRef.current);
-      setSwElapsedSec(Math.floor(totalMs / 1000));
-    }, 250);
+    const spec = getOfficialTarget(currentRoll.subject, currentRoll.part);
+    const info = formatQuestionRef(currentRoll.subject, currentRoll.year, currentRoll.part, currentRoll.num, language);
+    const isResuming = swForCurrent && swForCurrent.phase === 'paused';
+    const next: ActiveStopwatchState = {
+      roll: currentRoll,
+      label: info.shortTag,
+      phase: 'running',
+      startedAtMs: Date.now(),
+      accumulatedMs: isResuming ? swForCurrent.accumulatedMs : 0,
+      targetSec: spec.targetSec,
+      updatedAtMs: Date.now(),
+    };
+    onChangeStopwatch(next);
   };
 
   const pauseStopwatch = () => {
-    if (swPhase !== 'running' || swStartMsRef.current === null) return;
+    if (!swForCurrent || swForCurrent.phase !== 'running') return;
     hapticTick();
-    clearSwInterval();
-    swBaseMsRef.current += Date.now() - swStartMsRef.current;
-    swStartMsRef.current = null;
-    setSwElapsedSec(Math.floor(swBaseMsRef.current / 1000));
-    setSwPhase('paused');
+    const acc = computeSwMs(swForCurrent);
+    onChangeStopwatch({
+      ...swForCurrent,
+      phase: 'paused',
+      startedAtMs: null,
+      accumulatedMs: acc,
+      updatedAtMs: Date.now(),
+    });
   };
 
   const stopStopwatch = () => {
-    if (!currentRoll || (swPhase !== 'running' && swPhase !== 'paused')) return;
+    if (!swForCurrent || (swForCurrent.phase !== 'running' && swForCurrent.phase !== 'paused')) return;
     hapticTick();
-    clearSwInterval();
-    let totalMs = swBaseMsRef.current;
-    if (swPhase === 'running' && swStartMsRef.current !== null) {
-      totalMs += Date.now() - swStartMsRef.current;
-    }
-    swStartMsRef.current = null;
-    swBaseMsRef.current = totalMs;
+    const totalMs = Math.max(1000, computeSwMs(swForCurrent));
     const elapsed = Math.max(1, Math.round(totalMs / 1000));
-    const spec = getOfficialTarget(currentRoll.subject, currentRoll.part);
-    const onTime = elapsed <= spec.targetSec;
-    setSwElapsedSec(elapsed);
-    setSwPhase('stopped');
-
+    const spec = getOfficialTarget(swForCurrent.roll.subject, swForCurrent.roll.part);
+    const now = Date.now();
+    recordedStopRef.current = `${swForCurrent.roll.key}_${now}`;
     const updatedRec: DiceRollRecord = {
-      ...currentRoll,
+      ...swForCurrent.roll,
       elapsedSec: elapsed,
       targetSec: spec.targetSec,
-      onTime,
+      onTime: elapsed <= spec.targetSec,
     };
     setCurrentRoll(updatedRec);
     onUpdateDiceHistory(
       [updatedRec, ...diceHistory.filter((d) => d.key !== updatedRec.key)].slice(0, 8),
     );
+    onChangeStopwatch({
+      ...swForCurrent,
+      roll: updatedRec,
+      phase: 'stopped',
+      startedAtMs: null,
+      accumulatedMs: totalMs,
+      updatedAtMs: now,
+    });
   };
-
-  useEffect(() => {
-    return () => {
-      clearSwInterval();
-      if (rollIntervalRef.current) window.clearInterval(rollIntervalRef.current);
-    };
-  }, []);
 
   const parts = useMemo(() => getPartsForSubject(subject), [subject]);
 
   const handleSubjectChange = (next: Subject) => {
     hapticTick();
-    resetStopwatch();
+    // Keep any active running/paused stopwatch alive in background!
     setSubject(next);
     setDicePart('all');
-    setCurrentRoll(null);
-    setHighlightedKey(null);
+    if (activeStopwatch && activeStopwatch.roll.subject === next) {
+      setCurrentRoll(activeStopwatch.roll);
+      setSelectedYear(activeStopwatch.roll.year);
+      setHighlightedKey(activeStopwatch.roll.key);
+    } else {
+      setCurrentRoll(null);
+      setHighlightedKey(null);
+    }
   };
 
   const adjustCount = (key: string, delta: number, label?: string) => {
@@ -971,9 +1034,17 @@ export const QuestionTrackerView: React.FC<QuestionTrackerViewProps> = ({
                       setSelectedYear(h.year);
                       setHighlightedKey(h.key);
                       if (typeof h.elapsedSec === 'number') {
-                        swBaseMsRef.current = h.elapsedSec * 1000;
-                        setSwElapsedSec(h.elapsedSec);
-                        setSwPhase('stopped');
+                        const spec = getOfficialTarget(h.subject, h.part);
+                        const info = formatQuestionRef(h.subject, h.year, h.part, h.num, language);
+                        onChangeStopwatch({
+                          roll: h,
+                          label: info.shortTag,
+                          phase: 'stopped',
+                          startedAtMs: null,
+                          accumulatedMs: h.elapsedSec * 1000,
+                          targetSec: spec.targetSec,
+                          updatedAtMs: Date.now(),
+                        });
                       }
                     }}
                     className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-700 whitespace-nowrap shrink-0 flex items-center gap-1"

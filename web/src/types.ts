@@ -252,6 +252,26 @@ export interface DiceRollRecord {
   onTime?: boolean;
 }
 
+export interface ActiveStopwatchState {
+  roll: DiceRollRecord;
+  label: string;
+  phase: 'running' | 'paused' | 'stopped';
+  startedAtMs: number | null;
+  accumulatedMs: number;
+  targetSec: number;
+  updatedAtMs: number;
+}
+
+export interface ActiveFocusTimerState {
+  mode: 'deep' | 'medium' | 'light' | 'nap';
+  label: string;
+  durationSec: number;
+  phase: 'idle' | 'running' | 'paused';
+  endAtMs: number | null;
+  remainingSec: number;
+  updatedAtMs: number;
+}
+
 export interface AppState {
   version: number;
   updatedAt: string;
@@ -269,11 +289,8 @@ export interface AppState {
   coachHistory: CoachMessage[];
   questionTracker: Record<string, number>; // key -> completion count (0, 1, 2, 3...)
   diceHistory: DiceRollRecord[];
-  activeTimerState?: {
-    mode: 'deep' | 'medium' | 'light' | 'nap';
-    label: string;
-    durationSec: number;
-  };
+  activeTimerState?: ActiveFocusTimerState;
+  activeStopwatch?: ActiveStopwatchState | null;
 }
 
 export interface OtaStatus {

@@ -23,6 +23,9 @@ interface NativeApexBridge {
   requestImportJsonFile(): void;
   openExternalUrl(url: string): void;
   updatePinnedNotification?(title: string, body: string, bigText: string, progressCurrent: number, progressMax: number, enabled: boolean): void;
+  syncLiveStopwatch?(json: string): void;
+  syncLiveFocusTimer?(json: string): void;
+  getLiveTimersJson?(): string;
 }
 
 declare global {
@@ -31,6 +34,7 @@ declare global {
     __apexOtaCallback?: (payload: OtaStatus) => void;
     __apexImportCallback?: (json: string) => void;
     __apexToastCallback?: (message: string) => void;
+    __apexTimerSync?: () => void;
     __apexHandleBack?: () => boolean;
     __apexSettingsBack?: () => boolean;
     __apexGuideBack?: () => boolean;
@@ -51,13 +55,43 @@ export function getAppInfo(): OtaStatus {
   }
   return {
     isAndroid: false,
-    apkVersionName: '3.2.1',
-    apkVersionCode: 6,
-    otaVersion: '1.2.2',
-    otaVersionCode: 16,
+    apkVersionName: '3.3.0',
+    apkVersionCode: 7,
+    otaVersion: '1.3.0',
+    otaVersionCode: 17,
     updateAvailable: false,
     apkUpgradeRequired: false,
   };
+}
+
+export function syncNativeStopwatch(json: string | null): void {
+  try {
+    window.ApexNative?.syncLiveStopwatch?.(json ?? 'null');
+  } catch {
+    // old APK without LiveTimerService
+  }
+}
+
+export function syncNativeFocusTimer(json: string | null): void {
+  try {
+    window.ApexNative?.syncLiveFocusTimer?.(json ?? 'null');
+  } catch {
+    // old APK without LiveTimerService
+  }
+}
+
+export function readNativeLiveTimers(): {
+  stopwatch: unknown | null;
+  focus: unknown | null;
+  openTab: string;
+} | null {
+  try {
+    const raw = window.ApexNative?.getLiveTimersJson?.();
+    if (!raw) return null;
+    return JSON.parse(raw) as { stopwatch: unknown | null; focus: unknown | null; openTab: string };
+  } catch {
+    return null;
+  }
 }
 
 export function syncPinnedNotification(payload: {

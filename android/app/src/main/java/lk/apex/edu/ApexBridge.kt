@@ -291,6 +291,21 @@ class ApexBridge(
     }
 
     @JavascriptInterface
+    fun syncLiveStopwatch(json: String) {
+        LiveTimerService.syncStopwatch(activity, json)
+    }
+
+    @JavascriptInterface
+    fun syncLiveFocusTimer(json: String) {
+        LiveTimerService.syncFocusTimer(activity, json)
+    }
+
+    @JavascriptInterface
+    fun getLiveTimersJson(): String {
+        return LiveTimerService.getCombinedStateJson(activity)
+    }
+
+    @JavascriptInterface
     fun openExternalUrl(url: String) {
         if (!url.startsWith("https://")) return
         activity.runOnUiThread {

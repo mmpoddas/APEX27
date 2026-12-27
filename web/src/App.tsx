@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  ActiveFocusTimerState,
+  ActiveStopwatchState,
   AppState,
   ChitItem,
   DailyStudyLog,
@@ -26,8 +28,11 @@ import {
   exportJsonBackup,
   getAppInfo,
   hapticTick,
+  readNativeLiveTimers,
   requestImportJson,
   setDailyReminder,
+  syncNativeFocusTimer,
+  syncNativeStopwatch,
   syncPinnedNotification,
   triggerApkDownloadInstall,
   triggerOtaApply,
@@ -42,11 +47,33 @@ import { UrgencyWakeupModal } from './components/UrgencyWakeupModal';
 import { TeacherPlaybookModal } from './components/TeacherPlaybookModal';
 import { Toast } from './components/Toast';
 import { LottieAnim } from './components/LottieAnim';
+import { LiveTimerPill } from './components/LiveTimerPill';
 import { DashboardView } from './views/DashboardView';
 import { SyllabusView } from './views/SyllabusView';
 import { FocusView } from './views/FocusView';
 import { PapersVaultView } from './views/PapersVaultView';
 import { DailyPlanView } from './views/DailyPlanView';
+
+const LS_SW_KEY = 'apex27_live_sw_v1';
+const LS_FOCUS_KEY = 'apex27_live_focus_v1';
+
+function readLsJson<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLsJson(key: string, val: unknown | null): void {
+  try {
+    if (val === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(val));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 const TAB_ORDER: Record<TabId, number> = {
   dashboard: 0,
@@ -61,6 +88,9 @@ export function App() {
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
   const [navDir, setNavDir] = useState<'forward' | 'back'>('forward');
   const tabHistoryRef = useRef<TabId[]>(['dashboard']);
+  const [forceQTrackerTick, setForceQTrackerTick] = useState(0);
+  const [activeStopwatch, setActiveStopwatch] = useState<ActiveStopwatchState | null>(() => readLsJson<ActiveStopwatchState>(LS_SW_KEY));
+  const [activeFocusTimer, setActiveFocusTimer] = useState<ActiveFocusTimerState | null>(() => readLsJson<ActiveFocusTimerState>(LS_FOCUS_KEY));
   const [chitOpen, setChitOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -70,6 +100,20 @@ export function App() {
   const [otaPopupOpen, setOtaPopupOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone?: 'info' | 'warn' } | null>(null);
   const [otaStatus, setOtaStatus] = useState<OtaStatus>(() => getAppInfo());
+
+  const handleChangeStopwatch = useCallback((next: ActiveStopwatchState | null) => {
+    setActiveStopwatch(next);
+    writeLsJson(LS_SW_KEY, next);
+    syncNativeStopwatch(next ? JSON.stringify(next) : null);
+    setState((p) => (p ? { ...p, activeStopwatch: next } : p));
+  }, []);
+
+  const handleChangeFocusTimer = useCallback((next: ActiveFocusTimerState | null) => {
+    setActiveFocusTimer(next);
+    writeLsJson(LS_FOCUS_KEY, next);
+    syncNativeFocusTimer(next ? JSON.stringify(next) : null);
+    setState((p) => (p ? { ...p, activeTimerState: next ?? undefined } : p));
+  }, []);
 
   const navigateTab = useCallback((next: TabId) => {
     setActiveTab((curr) => {
@@ -89,6 +133,48 @@ export function App() {
     });
   }, []);
 
+  const syncTimersFromNative = useCallback((isInitial = false): string => {
+    const combined = readNativeLiveTimers();
+    if (!combined) return '';
+    if (combined.stopwatch && typeof combined.stopwatch === 'object') {
+      const natSw = combined.stopwatch as ActiveStopwatchState;
+      setActiveStopwatch((prev) => {
+        if (!prev || (natSw.updatedAtMs ?? 0) >= (prev.updatedAtMs ?? 0)) {
+          writeLsJson(LS_SW_KEY, natSw);
+          return natSw;
+        }
+        return prev;
+      });
+    } else if (isInitial) {
+      const lsSw = readLsJson<ActiveStopwatchState>(LS_SW_KEY);
+      if (lsSw && (lsSw.phase === 'running' || lsSw.phase === 'paused')) {
+        syncNativeStopwatch(JSON.stringify(lsSw));
+      }
+    }
+    if (combined.focus && typeof combined.focus === 'object') {
+      const natF = combined.focus as ActiveFocusTimerState;
+      setActiveFocusTimer((prev) => {
+        if (!prev || (natF.updatedAtMs ?? 0) >= (prev.updatedAtMs ?? 0)) {
+          writeLsJson(LS_FOCUS_KEY, natF);
+          return natF;
+        }
+        return prev;
+      });
+    } else if (isInitial) {
+      const lsF = readLsJson<ActiveFocusTimerState>(LS_FOCUS_KEY);
+      if (lsF && (lsF.phase === 'running' || lsF.phase === 'paused')) {
+        syncNativeFocusTimer(JSON.stringify(lsF));
+      }
+    }
+    if (combined.openTab === 'vault_qdice') {
+      setForceQTrackerTick((t) => t + 1);
+      navigateTab('vault');
+    } else if (combined.openTab === 'focus') {
+      navigateTab('focus');
+    }
+    return combined.openTab || '';
+  }, [navigateTab]);
+
   const showToast = useCallback((text: string, tone: 'info' | 'warn' = 'info') => {
     setToast({ text, tone });
     window.setTimeout(() => {
@@ -103,15 +189,46 @@ export function App() {
       if (!alive) return;
       const next = saved && saved.syllabus?.length ? saved : createFreshState();
       setState(next);
-      if (!urgencyBootedRef.current && next.settings.urgencyOnOpen !== false) {
-        urgencyBootedRef.current = true;
-        setUrgencyOpen(true);
+      // Hydrate active stopwatch/focus timers from native SharedPreferences (wins over local if newer)
+      const openedFromNotif = syncTimersFromNative(true);
+      const swLive = readLsJson<ActiveStopwatchState>(LS_SW_KEY) || next.activeStopwatch || null;
+      if (swLive) {
+        setActiveStopwatch((prev) => prev || swLive);
+      }
+      const fLive = readLsJson<ActiveFocusTimerState>(LS_FOCUS_KEY) || next.activeTimerState || null;
+      if (fLive) {
+        setActiveFocusTimer((prev) => prev || fLive);
+      }
+      if (!openedFromNotif && !urgencyBootedRef.current && next.settings.urgencyOnOpen !== false) {
+        // Don't block a student jumping straight back into an active stopwatch!
+        if (!swLive || swLive.phase !== 'running') {
+          urgencyBootedRef.current = true;
+          setUrgencyOpen(true);
+        }
       }
     });
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Listen for native Android notification action callbacks & app foreground resume
+  useEffect(() => {
+    window.__apexTimerSync = () => {
+      syncTimersFromNative(false);
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        syncTimersFromNative(false);
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      delete window.__apexTimerSync;
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [syncTimersFromNative]);
 
   // Persist every change locally
   useEffect(() => {
@@ -426,6 +543,8 @@ export function App() {
       {activeTab === 'focus' && (
         <FocusView
           state={state}
+          activeFocusTimer={activeFocusTimer}
+          onChangeFocusTimer={handleChangeFocusTimer}
           onUpdateUnit={handleUpdateUnit}
           onUpdateTomorrowPrep={(tomorrowPrep) => setState((p) => (p ? { ...p, tomorrowPrep } : p))}
           onToggleChit={(id) =>
@@ -441,6 +560,9 @@ export function App() {
       {activeTab === 'vault' && (
         <PapersVaultView
           state={state}
+          activeStopwatch={activeStopwatch}
+          forceQTrackerTick={forceQTrackerTick}
+          onChangeStopwatch={handleChangeStopwatch}
           onUpdatePastPapers={(pastPapers) => setState((p) => (p ? { ...p, pastPapers } : p))}
           onUpdateClassPapers={(classPapers) => setState((p) => (p ? { ...p, classPapers } : p))}
           onUpdateBlueprint={(blueprint) => setState((p) => (p ? { ...p, blueprint } : p))}
@@ -459,6 +581,21 @@ export function App() {
         />
       )}
     </Layout>
+
+      <LiveTimerPill
+        activeTab={activeTab}
+        stopwatch={activeStopwatch}
+        focusTimer={activeFocusTimer}
+        onOpenStopwatch={() => {
+          hapticTick();
+          setForceQTrackerTick((t) => t + 1);
+          navigateTab('vault');
+        }}
+        onOpenFocus={() => {
+          hapticTick();
+          navigateTab('focus');
+        }}
+      />
 
       <ChitModal
         open={chitOpen}
